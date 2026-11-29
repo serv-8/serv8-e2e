@@ -80,7 +80,11 @@ test('S-E-02: typed edges link CIs with an end discriminator', () => {
 test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
-  const root = requireState(state, 'ciIds', 'group E setup')[0] as string;
+  // `ciIds` is this file's own in-process record from S-E-01 (the state file may
+  // carry ids from an earlier run, and a CI from a previous run is not this
+  // run's graph). S-E-01 always runs first in this serial file.
+  expect(ciIds.length, 'S-E-01 registered the estate').toBeGreaterThan(0);
+  const root = ciIds[0];
 
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, patCookie);
   // Wire a chain: root → next, so there is something downstream.
@@ -92,6 +96,7 @@ test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () =>
       is_positional: false,
     });
   }
+  logStep(`[E] ciIds=${JSON.stringify(ciIds)} root=${root}`);
   const blast = await api.post<BlastRadius>('cmdb', '/v1/blast-radius', {
     root_ci: blobRoot(root),
     depth: 4,

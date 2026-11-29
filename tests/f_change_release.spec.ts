@@ -23,6 +23,7 @@ import {
   tenantAppURL,
   signInToStaffApp,
   logStep,
+  typeFlutterField,
   type Change,
 } from '../fixtures';
 
@@ -62,14 +63,15 @@ test('S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision', async ({
   await page.getByRole('button', { name: /New change/i }).first().waitFor({ timeout: 15_000 });
   await page.getByRole('button', { name: /New change/i }).first().click();
 
+  // The dialog carries Title, Implementation plan and Rollback plan. The
+  // service requires a change_type and a title, and the plan fields are what
+  // make a change assessable - so all four are filled the way a user fills
+  // them (through the Flutter semantics host, not `fill()` on the raw input,
+  // which Flutter's editing host does not honour).
   const title = `Apply dock firmware ${state.runId}`;
-  const titleField = page.getByLabel(/Title/i).first();
-  if (await titleField.count()) {
-    await titleField.fill(title);
-  } else {
-    const textboxes = page.getByRole('textbox');
-    if (await textboxes.count()) await textboxes.first().fill(title);
-  }
+  await typeFlutterField(page, 'Title', title);
+  await typeFlutterField(page, 'Implementation plan', 'Drain node, apply firmware, rejoin pool');
+  await typeFlutterField(page, 'Rollback plan', 'Re-image the dock from the golden build');
   await page.getByRole('button', { name: /^Create$/ }).first().click();
   await page.getByText(title).first().waitFor({ timeout: 20_000 });
 

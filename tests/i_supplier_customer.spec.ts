@@ -65,11 +65,26 @@ test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const supplierId = requireState(state, 'supplierId', 'S-I-01');
-  const itemId = requireState(state, 'catalogItemId', 'group B');
 
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
+
+  // The underpinning contract names a catalogue item. Group B records one when
+  // it runs, but this scenario is about the SUPPLIER side of the link and must
+  // not fail merely because it was selected on its own - so fall back to any
+  // live item the catalogue already holds.
+  let itemId = state.catalogItemId;
+  if (!itemId) {
+    const items = await api.get<Array<{ id: string }>>('catalog', '/v1/items');
+    expect(items.ok, `list catalogue items ${items.status}`).toBe(true);
+    expect(items.body.length, 'the catalogue has an item to underpin').toBeGreaterThan(0);
+    itemId = items.body[0].id;
+  }
+
   const contract = await api.post('supplier', `/v1/suppliers/${supplierId}/contracts`, {
-    kind: 'underpinning',
+    // The shipped contract kinds are `uc`, `msa` and `sow` (CreateContractBody
+    // documents them; the table refuses anything else). An underpinning
+    // contract IS a `uc` - that is the kind the supplier/service link takes.
+    kind: 'uc',
     reference: `UC-${state.runId}`,
     catalogue_item_id: itemId,
     effective_from: new Date().toISOString().slice(0, 10),

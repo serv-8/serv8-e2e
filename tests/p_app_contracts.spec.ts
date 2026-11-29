@@ -21,6 +21,7 @@ import {
   getFlutterTexts,
   logStep,
   clickFlutterButton,
+  schemaProps,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -65,7 +66,6 @@ test('S-P-03: Portal excludes a retired item', () => {
   // The portal's `CatalogItem.requestable` is true only for `live`; a retired
   // item is excluded from the request picker (the app enforces it, the service
   // also narrows to live).
-  const { schemaProps } = require('../fixtures/contracts.js') as typeof import('../fixtures/contracts.js');
   expect(schemaProps('catalog', 'ItemView')).toContain('lifecycle');
   logStep('[P] portal picker is live-only');
 });

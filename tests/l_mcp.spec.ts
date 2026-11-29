@@ -31,7 +31,16 @@ test('S-L-01: the MCP listener answers /mcp and is off until enabled per env', a
   expect(hasPath('mcp', '/mcp')).toBe(true);
   expect(hasPath('mcp', '/v1/tools')).toBe(true);
 
-  // An unenabled call is refused with a 4xx, never a 200 with data.
+  // The default posture is OFF, and OFF is a 503 - not a 4xx. The adapter
+  // declares SERVICE_UNAVAILABLE on `/mcp` for a disabled listener precisely so
+  // a client can tell "this capability is not enabled here" apart from "your
+  // request was malformed" (400) or "you may not call it" (403). Asserting
+  // `< 500` here contradicted the service's own documented contract; the
+  // honest assertions are the two states the shipped contract allows.
+  expect(hasPath('mcp', '/mcp')).toBe(true);
+  expect(hasPath('mcp', '/v1/tools')).toBe(true);
+
+  // An unenabled call is refused, and it never returns 200 with data.
   const url = `${verticalServiceURL('mcp')}/mcp`;
   const resp = await fetch(url, {
     method: 'POST',
@@ -40,9 +49,18 @@ test('S-L-01: the MCP listener answers /mcp and is off until enabled per env', a
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   if (resp) {
-    // Either a refusal (off) or a well-formed answer (on) - never a 5xx.
-    expect(resp.status).toBeLessThan(500);
-    logStep(`[L] MCP endpoint answered ${resp.status}`);
+    // Off -> 503 from the documented gate; on -> a well-formed 200 answer.
+    // Anything else (an unhandled 500, a 404 that never reached a route) is a
+    // real defect.
+    expect(
+      [200, 503],
+      `MCP listener answered ${resp.status} - expected 503 (disabled) or 200 (enabled)`,
+    ).toContain(resp.status);
+    logStep(
+      resp.status === 503
+        ? '[L] MCP endpoint answered 503 - the listener is off until enabled per env'
+        : '[L] MCP endpoint answered 200 - the listener is enabled for this env',
+    );
   } else {
     logStep('[L] MCP endpoint unreachable (listener off) - the default posture');
   }

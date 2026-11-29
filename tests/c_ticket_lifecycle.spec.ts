@@ -240,18 +240,31 @@ test('S-C-09/S-C-10: a gated resolve parks (202), then approving it applies', as
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
 
-  // A resolve with no confidence fails closed into a park (202), not a write.
+  // A resolve with no confidence fails closed. WHICH closed state is the gate's
+  // decision, not this test's: with a binding the missing confidence parks
+  // (202) and the write is held for an approver; with no binding at all the
+  // gate denies (403) - evaluate() returns Deny(AutonomyTooLow) before it
+  // reaches confidence, because a machine holding no autonomy may not write.
+  // Both refuse the write. The ONE thing this scenario must prove is that the
+  // resolve never silently applies without a gate verdict.
   const resolve = await api.post('ticket', `/v1/incidents/${incidentId}/resolve`, {
     resolution_code: 'fixed',
     idempotency_key: `resolve-${incidentId}`,
   });
-  expect([200, 202], `resolve status ${resolve.status}`).toContain(resolve.status);
+  expect([200, 202, 403], `resolve status ${resolve.status}`).toContain(resolve.status);
 
   if (resolve.status === 202) {
     // Parked: the ticket is awaiting approval, and a gate decision exists.
     const parked = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
     expect(parked.body.awaiting_approval || parked.body.state === 'awaiting_approval').toBe(true);
     logStep('[C] gated resolve parked - the write is held, not applied');
+  } else if (resolve.status === 403) {
+    // Denied: no binding holds autonomy for this action, so the write is
+    // refused outright - and crucially the ticket did NOT move. A fail-closed
+    // refusal leaves the record exactly where it was.
+    const unchanged = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
+    expect(unchanged.body.state).not.toBe('resolved');
+    logStep('[C] gated resolve refused (no binding) - the write did not apply');
   } else {
     // Allowed without a park (confidence supplied) - still a clean resolve.
     const done = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
