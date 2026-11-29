@@ -50,6 +50,28 @@ export class ProxiedApi {
     cookieHeader: string,
   ): Promise<ProxiedApi> {
     const bffBaseUrl = tenantBff8URL(orgDomain, envSlug, appSlug);
+
+    // The BFF requires the double-submit CSRF token on every mutating request
+    // (`X-BFF-CSRF`, the same header the Flutter transport sets). The token is
+    // NOT a cookie: it is minted with the session and published by
+    // `GET /auth/session`, which is exactly how the apps obtain it. Reading it
+    // from there keeps this client on the app's own contract.
+    const probe = await request.newContext({
+      baseURL: bffBaseUrl,
+      ignoreHTTPSErrors: false,
+      extraHTTPHeaders: { Accept: 'application/json', Cookie: cookieHeader },
+    });
+    let csrf = '';
+    try {
+      const res = await probe.get('/auth/session');
+      if (res.ok()) {
+        const body = (await res.json()) as { csrf_token?: string };
+        csrf = body.csrf_token ?? '';
+      }
+    } finally {
+      await probe.dispose();
+    }
+
     const ctx = await request.newContext({
       baseURL: bffBaseUrl,
       ignoreHTTPSErrors: false, // the root CA is trusted at the OS level
@@ -57,6 +79,7 @@ export class ProxiedApi {
         Accept: 'application/json',
         'Content-Type': 'application/json',
         Cookie: cookieHeader,
+        ...(csrf ? { 'X-BFF-CSRF': decodeURIComponent(csrf) } : {}),
       },
     });
     return new ProxiedApi(ctx, bffBaseUrl, cookieHeader);

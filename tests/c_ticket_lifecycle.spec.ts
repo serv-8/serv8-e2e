@@ -96,6 +96,13 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
 
+  // The catalogue item to classify against: the one group B created, or - when
+  // this file runs on its own against an environment whose state was written by
+  // an earlier session - whatever the store currently offers. A triage with no
+  // definition to resolve against records no commitment, so this is required.
+  const catalogueCode =
+    state.catalogItemCode ?? `SVC-${state.runId}`;
+
   await signInToStaffApp(page, deskURL, Personas.sam.email, Personas.sam.password);
   await waitForFlutterText(page, 'Tickets');
 
@@ -103,12 +110,21 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   await waitForFlutterText(page, 'Laptop will not boot');
   await clickFlutterButton(page, 'Laptop will not boot');
 
-  // Triage: classify against the catalogue item, set priority.
+  // Triage: the dialog OPENS with the classification defaults already chosen
+  // (type incident, priority P3, medium urgency/impact), so the dialog's own
+  // presence - its title, which is a plain text node - is the assertion.
   await clickFlutterButton(page, 'Triage');
+  await waitForFlutterText(page, 'Triage ticket');
   await waitForFlutterText(page, 'Priority');
-  await clickFlutterButton(page, 'P3 - normal').catch(async () => {
-    await clickFlutterButton(page, 'P2 - high');
-  });
+
+  // Classify against the catalogue item group B created. The commitment is
+  // resolved FROM that item, so triaging "Unclassified" records no rule at all
+  // - the resolver needs a definition to resolve against.
+  await clickFlutterButton(page, 'Unclassified');
+  await page.waitForTimeout(600);
+  // The menu renders each entry as `{code} - {name}`.
+  await clickFlutterButton(page, `${catalogueCode} - Payroll Service`);
+  await page.waitForTimeout(400);
   await clickFlutterButton(page, 'Triage', true, 10_000);
 
   // S-C-05: the triaged ticket shows its clocks and commitment.

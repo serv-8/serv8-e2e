@@ -9,7 +9,7 @@
 // their tenant auth hosts. Every URL is one of:
 //
 //   app runtime      https://{app-slug}.{env-slug}.{org-domain}
-//   BFF proxy        https://bff8.{app-slug}.{env-slug}.{org-domain}
+//   BFF proxy        https://bff.{app-slug}.{env-slug}.{org-domain}
 //   tenant auth      https://auth.{org-domain}
 //   staff auth env   https://auth.{env-slug}.{org-domain}
 //
@@ -99,7 +99,7 @@ export function tenantAppURL(
   return `https://${appSlug}.${envSlug}.${d}`;
 }
 
-/** BFF proxy URL: `https://bff8.{app-slug}.{env-slug}.{org-domain}`. */
+/** BFF proxy URL: `https://bff.{app-slug}.{env-slug}.{org-domain}`. */
 export function tenantBff8URL(
   orgDomainOrSlug: string,
   envSlug: string,
@@ -108,7 +108,7 @@ export function tenantBff8URL(
   const d = orgDomainOrSlug.includes('.')
     ? orgDomainOrSlug
     : orgDomain(orgDomainOrSlug);
-  return `https://bff8.${appSlug}.${envSlug}.${d}`;
+  return `https://bff.${appSlug}.${envSlug}.${d}`;
 }
 
 /** Vertical service URL (system env): `https://{subdomain}.ops.sys.{DOMAIN}`. */
