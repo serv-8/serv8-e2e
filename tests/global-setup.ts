@@ -20,7 +20,7 @@
 // the backend - never a reason to reach for SQL (DESIGN.md §9).
 
 import { join } from 'node:path';
-import { readdirSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 import {
   Personas,
   APP_SLUGS,
@@ -45,22 +45,17 @@ import { logStep } from '../fixtures/log.js';
 
 let done = false;
 
-/** The eleven service repo dirs + five app repo dirs, discovered on disk. */
+/** The service + app repo dirs, discovered on disk. */
 function serv8RepoDirs(): string[] {
-  // serv8-e2e/../ → the vertical group; every serv8-* dir with a
-  // service-registration.json is a registration fragment.
+  // serv8-e2e/../ → the vertical group. Only a directory that carries a
+  // `service-registration.json` is an enrollment fragment; the SDK, the site
+  // and the sitestage snapshots have none and must be skipped (the CLI
+  // refuses a directory with neither a fragment nor a legacy registry file).
   const groupRoot = join(treeRoot(), 'serv8');
   return readdirSync(groupRoot)
     .filter((d) => d.startsWith('serv8-') && d !== 'serv8-e2e')
     .map((d) => join(groupRoot, d))
-    .filter((p) => {
-      try {
-        readdirSync(p);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    .filter((p) => existsSync(join(p, 'service-registration.json')));
 }
 
 export async function globalSetup(): Promise<void> {
@@ -187,12 +182,22 @@ export async function globalSetup(): Promise<void> {
 
   // ── 5. Staff users + group membership ──────────────────────────────
   // Staff users live in the org-scoped (staff) Auth env.
+  // Each persona belongs to EVERY app they open in the suite, not just a
+  // "home" app: the gate is per-instance (`sentin8:app:{instance_id}`), so a
+  // user who signs in to Admin and then Desk must be in both instance groups.
+
+  // ── 5. Staff users + group membership ──────────────────────────────
+  // Staff users live in the org-scoped (staff) Auth env.
+  //
+  // Each persona belongs to EVERY app they open in the suite, not just a
+  // "home" app: the gate is per-instance (`sentin8:app:{instance_id}`), so a
+  // user who signs in to Admin and then Desk must be in both instance groups.
   const staffUsers: Array<{ key: string; persona: typeof Personas[keyof typeof Personas]; groups: string[] }> = [
-    { key: 'ravi', persona: Personas.ravi, groups: ['sentin8:env:admins'] },
-    { key: 'mira', persona: Personas.mira, groups: ['sentin8:env:admins'] },
-    { key: 'sam', persona: Personas.sam, groups: ['desk'] },
+    { key: 'ravi', persona: Personas.ravi, groups: ['sentin8:env:admins', 'admin'] },
+    { key: 'mira', persona: Personas.mira, groups: ['sentin8:env:admins', 'admin', 'approvals'] },
+    { key: 'sam', persona: Personas.sam, groups: ['desk', 'approvals'] },
     { key: 'cara', persona: Personas.cara, groups: ['approvals'] },
-    { key: 'ana', persona: Personas.ana, groups: ['desk'] },
+    { key: 'ana', persona: Personas.ana, groups: ['desk', 'approvals'] },
     { key: 'pat', persona: Personas.pat, groups: ['desk'] },
     { key: 'lena', persona: Personas.lena, groups: ['board'] },
     { key: 'uma', persona: Personas.uma, groups: ['admin'] },

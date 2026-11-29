@@ -27,7 +27,37 @@ export const DOMAIN = platformDomain();
 
 // ── Run isolation ─────────────────────────────────────────────────────
 // A fresh run id per invocation so a re-run never collides and never resets.
-export const RUN_ID = Date.now().toString().slice(-8);
+//
+// CRITICAL: the id MUST be identical across processes. Playwright runs
+// globalSetup in the main process and each spec in a worker process; a bare
+// `Date.now()` at module load gives each process a DIFFERENT id, so the setup
+// creates `mira.<A>@…` while the worker signs in as `mira.<B>@…` - "invalid
+// email or password" against a user that never existed. The id is therefore
+// persisted to a small file the first time it is computed, and every later
+// process reads that same value.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+const RUN_ID_FILE = join(process.cwd(), '.tmp', 'run-id');
+
+function resolveRunId(): string {
+  try {
+    const existing = readFileSync(RUN_ID_FILE, 'utf-8').trim();
+    if (existing) return existing;
+  } catch {
+    // no file yet - this is the first process, compute below
+  }
+  const id = Date.now().toString().slice(-8);
+  try {
+    mkdirSync(dirname(RUN_ID_FILE), { recursive: true });
+    writeFileSync(RUN_ID_FILE, id);
+  } catch {
+    // best-effort; a read-only FS still yields a usable in-process id
+  }
+  return id;
+}
+
+export const RUN_ID = resolveRunId();
 
 /** Append the run id to a base name so every created record is run-scoped. */
 export function withRunID(base: string): string {
@@ -85,6 +115,9 @@ export function tenantBff8URL(
 export function verticalServiceURL(service: string, domain: string = DOMAIN): string {
   return `https://${service}.ops.sys.${domain}`;
 }
+
+/** The platform Auth host the CLI's device flow talks to. */
+export const Auth8URL = `https://auth.ops.sys.${DOMAIN}`;
 
 // ── serv8 hostnames ───────────────────────────────────────────────────
 // The five app slugs (from each app's service-registration.json `apps[]`).

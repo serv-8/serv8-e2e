@@ -68,12 +68,27 @@ test('S-A-07: all five app instances resolve their runtime context', async () =>
   for (const [key, appSlug] of Object.entries(APP_SLUGS)) {
     const host = hostnames[key];
     expect(host, `hostname for ${appSlug}`).toBeTruthy();
-    // The app's own origin serves the runtime context the SDK fetches.
+    // The app's own origin serves the runtime context the SDK fetches. A
+    // freshly-created instance mints its TLS leaf on the first hit and the
+    // wildcard DNS/TLS may take a moment, so this polls: any HTTP verdict means
+    // the mint completed; only a connect failure is retried.
     const url = `${tenantAppURL(orgDomain, envSlug, appSlug)}/v1/app/runtime/context`;
-    const resp = await fetch(url, {
-      headers: { 'X-Sentin8-Hostname': host },
-      signal: AbortSignal.timeout(15_000),
-    });
+    const deadline = Date.now() + 45_000;
+    let resp: Response | undefined;
+    let lastErr: unknown;
+    while (Date.now() < deadline) {
+      try {
+        resp = await fetch(url, {
+          headers: { 'X-Sentin8-Hostname': host },
+          signal: AbortSignal.timeout(10_000),
+        });
+        break;
+      } catch (e) {
+        lastErr = e;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+    if (!resp) throw new Error(`${appSlug} context unreachable: ${String(lastErr)}`);
     expect(resp.status, `runtime context for ${appSlug}`).toBe(200);
     const body = (await resp.json()) as { status?: string; app_slug?: string };
     expect(body.status, `${appSlug} instance is active`).toBe('active');

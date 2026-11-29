@@ -12,9 +12,10 @@
 // them touches the database directly.
 
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { treeRoot } from './env.js';
+import { Auth8URL, DOMAIN } from './testdata.js';
 import { logStep } from './log.js';
 
 /** The CLI binary: operator override, else the sibling platform checkout. */
@@ -58,13 +59,22 @@ function planeEnv(): NodeJS.ProcessEnv {
 }
 
 function parseJson(stdout: string): unknown | undefined {
-  const trimmed = stdout.trim();
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return undefined;
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return undefined;
+  // The CLI prints a version banner line before any command output, so the
+  // JSON body is never at offset 0. Find the first line that starts a JSON
+  // value and parse from there to the end of the output.
+  const lines = stdout.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t.startsWith('{') || t.startsWith('[')) {
+      try {
+        return JSON.parse(lines.slice(i).join('\n'));
+      } catch {
+        // Not the start of the body (e.g. a brace inside a log line) - keep
+        // scanning.
+      }
+    }
   }
+  return undefined;
 }
 
 /** Run the CLI once and capture its result. Never throws on a non-zero exit. */
@@ -154,8 +164,12 @@ export async function cliDoSettled(
   let last = await cliDo(command, subcommand, action, fields, env);
   while (Date.now() < deadline) {
     if (last.exitCode === 0) return last;
-    if (!/HTTP 403|HTTP 409|not a member|transient/i.test(last.stderr + last.stdout)) {
-      return last; // a real error, not a provisioning race
+    // Only the transient pre-grant identity deny (403) is retried. A 409
+    // conflict is permanent for a create (the row exists), so retrying it
+    // is both pointless and it discards the caller's chance to reuse the
+    // existing row - the caller handles 409 itself.
+    if (!/HTTP 403|not a member/i.test(last.stderr + last.stdout)) {
+      return last;
     }
     await new Promise((r) => setTimeout(r, 1000));
     last = await cliDo(command, subcommand, action, fields, env);
@@ -176,7 +190,9 @@ export async function cliCallSettled(
   let last = await cliCall(service, method, path, body, env);
   while (Date.now() < deadline) {
     if (last.exitCode === 0) return last;
-    if (!/HTTP 403|HTTP 409|not a member|transient/i.test(last.stderr + last.stdout)) {
+    // Only the transient pre-grant identity deny is retried; a 4xx that is
+    // not a provisioning race is returned to the caller as-is.
+    if (!/HTTP 403|not a member/i.test(last.stderr + last.stdout)) {
       return last;
     }
     await new Promise((r) => setTimeout(r, 1000));
@@ -190,34 +206,116 @@ export async function ensureCliHome(): Promise<void> {
   await mkdir(CLI_HOME, { recursive: true });
 }
 
-/** Sign in (or sign up first, best-effort) as an operator. */
+/**
+ * Sign in the CLI via OAuth 2.0 Device Authorization Grant (RFC 8628).
+ *
+ * The fleet runs the FAPI profile, which forbids the password grant
+ * (`unauthorized_client: grant_type 'password' is not permitted under the
+ * active FAPI profile`). The device flow is the sanctioned headless path:
+ * request a device code, approve it with a direct sign-in + device-verify
+ * call, then poll for the token and write the credentials the CLI reads.
+ */
 export async function cliSignIn(email: string, password: string): Promise<void> {
   await ensureCliHome();
   // Best-effort signup - the operator may already exist from a prior run.
   await runCli(['signup', '--email', email, '--password', password,
-    '--first-name', 'Dana', '--last-name', 'Operator']).catch(() => undefined);
-  // Non-interactive password grant (the device flow needs a human browser).
-  const signIn = await runCli([
-    'signin-password', '--username', email, '--password', password,
-  ]);
-  assertCliOk(signIn, `cliSignIn(${email})`);
-  logStep(`[cli] signed in as ${email}`);
+    '--first-name', 'Test', '--last-name', 'Operator']).catch(() => undefined);
+
+  // 1. Request a device code.
+  const startResp = await fetch(`${Auth8URL}/oauth/device`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: 'sentin8-cli',
+      scope: 'openid profile email offline_access',
+      audience: 'sentin8',
+    }),
+  });
+  if (!startResp.ok) {
+    throw new Error(`cliSignIn: device authorize failed: HTTP ${startResp.status} ${await startResp.text()}`);
+  }
+  const device = (await startResp.json()) as {
+    device_code: string;
+    user_code: string;
+    expires_in: number;
+    interval: number;
+  };
+
+  // 2. Approve via the direct API: sign in, then verify the user code.
+  const signInResp = await fetch(`${Auth8URL}/v1/sign-in`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-sentin8-hostname': `auth.ops.sys.${DOMAIN}`,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!signInResp.ok) {
+    throw new Error(`cliSignIn: sign-in failed: HTTP ${signInResp.status} ${await signInResp.text()}`);
+  }
+  const signIn = (await signInResp.json()) as { user_id: string; token: string };
+  await fetch(`${Auth8URL}/device/verify`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${signIn.token}`,
+    },
+    body: JSON.stringify({ user_code: device.user_code }),
+  });
+
+  // 3. Poll for the token.
+  const deadline = Date.now() + (device.expires_in ?? 900) * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const tokenResp = await fetch(`${Auth8URL}/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+        device_code: device.device_code,
+        client_id: 'sentin8-cli',
+      }),
+    });
+    const token = (await tokenResp.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      token_type?: string;
+      expires_in?: number;
+      error?: string;
+    };
+    if (token.access_token) {
+      const credentials = {
+        access_token: token.access_token,
+        refresh_token: token.refresh_token ?? '',
+        token_type: token.token_type ?? 'Bearer',
+        expires_at: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
+        sentin8_auth_url: Auth8URL,
+        user: { email, subject_id: signIn.user_id, scopes: [], org_id: undefined, env_id: undefined },
+      };
+      const dir = join(CLI_HOME, '.sentin8');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'credentials'), JSON.stringify(credentials, null, 2), { mode: 0o600 });
+      assertCliOk(await runCli(['whoami']), 'cliSignIn: whoami after device flow');
+      logStep(`[cli] signed in as ${email}`);
+      return;
+    }
+    if (token.error === 'authorization_pending' || token.error === 'slow_down') continue;
+    if (token.error === 'expired_token' || token.error === 'access_denied') {
+      throw new Error(`cliSignIn: device flow failed (${token.error})`);
+    }
+  }
+  throw new Error('cliSignIn: device flow timed out');
 }
 
 /**
  * Refresh the CLI token after role changes (org/env create grants new scopes
- * the current access token does not carry). Re-authenticates silently.
+ * the current access token does not carry). Re-runs the device flow.
  */
 export async function cliRefreshToken(
   email: string,
   password: string,
 ): Promise<void> {
-  const r = await runCli([
-    'signin-password', '--username', email, '--password', password,
-  ]);
-  if (r.exitCode !== 0) {
-    logStep(`[cli] token refresh returned ${r.exitCode} (continuing)`);
-  }
+  await cliSignIn(email, password);
 }
 
 /** Initialize the serv8 vertical's schema (all 11 migrations). */

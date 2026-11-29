@@ -94,8 +94,12 @@ export async function getFlutterTexts(page: Page): Promise<string[]> {
 }
 
 /**
- * Click a Flutter button by its semantics label. Scrolls it into view first,
- * because a Flutter viewport does not auto-scroll to an offscreen widget.
+ * Click a Flutter button by its semantics label.
+ *
+ * Flutter CanvasKit positions the semantics node absolutely and Playwright's
+ * actionability checks intermittently reject it ("not stable" / "not visible"),
+ * so this clicks the centre of the bounding box with a raw mouse event - what a
+ * user does and always lands - falling back to a forced click.
  */
 export async function clickFlutterButton(
   page: Page,
@@ -108,12 +112,26 @@ export async function clickFlutterButton(
     .getByRole('button', { name: text, exact })
     .or(page.getByText(text, { exact }))
     .first();
-  await button.scrollIntoViewIfNeeded().catch(() => undefined);
-  await button.click({ timeout });
+  await button.waitFor({ state: 'visible', timeout });
+  const box = await button.boundingBox();
+  if (box) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  } else {
+    await button.click({ force: true, timeout });
+  }
   logStep(`[harness] clicked: ${text}`);
 }
 
-/** Type into a Flutter text field identified by its semantics label. */
+/**
+ * Type into a Flutter text field.
+ *
+ * Flutter CanvasKit renders into a canvas with a hidden editing host; a
+ * Playwright `fill()` writes the DOM value without firing the input events
+ * Flutter's text controller listens for, so the field looks filled but the
+ * widget believes it is empty (the form then reports "Email is required").
+ * The reliable path is: click the field, then send the whole value in one
+ * `keyboard.insertText` (a single paste-like input event).
+ */
 export async function typeFlutterField(
   page: Page,
   label: string,
@@ -123,9 +141,22 @@ export async function typeFlutterField(
   const field = page
     .getByRole('textbox', { name: label, exact: false })
     .or(page.getByLabel(label, { exact: false }))
+    .or(page.locator(`input[aria-label*="${label}" i], textarea[aria-label*="${label}" i]`))
     .first();
-  await field.scrollIntoViewIfNeeded().catch(() => undefined);
-  await field.fill(value);
+  await field.waitFor({ state: 'visible', timeout: 15_000 });
+  // A raw mouse click at the centre is what a user does and lands on Flutter's
+  // editing host; `locator.click()` intermittently trips Playwright's
+  // actionability check on the absolutely-positioned host.
+  const box = await field.boundingBox();
+  if (box) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  } else {
+    await field.click({ force: true });
+  }
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(value);
+  await page.waitForTimeout(150);
   logStep(`[harness] typed into "${label}"`);
 }
 
@@ -136,8 +167,8 @@ export async function assertSignedIn(page: Page, email: string): Promise<void> {
 
 /**
  * Sign in to a staff app: the app's landing page sends the user to the BFF,
- * which redirects to the tenant Auth host. We fill the Auth form, then wait for
- * the app to render its signed-in shell.
+ * which redirects to the tenant Auth host. The hosted Auth UI is a TWO-STEP
+ * form (email → Continue → password), so this drives both steps.
  */
 export async function signInToStaffApp(
   page: Page,
@@ -151,18 +182,28 @@ export async function signInToStaffApp(
   await clickFlutterButton(page, 'Sign in', true, 30_000).catch(async () => {
     await clickFlutterButton(page, 'Sign In', true, 30_000);
   });
-  // Auth host: fill the form. It may be a Flutter or an HTML form; try both.
-  await waitForFlutterSemantics(page).catch(() => undefined);
-  const emailField = page.getByLabel(/email/i).first();
-  if (await emailField.count()) {
-    await emailField.fill(email);
-    await page.getByLabel(/password/i).first().fill(password);
-    await page.getByRole('button', { name: /sign in/i }).first().click();
-  } else {
-    await typeFlutterField(page, 'Email', email);
-    await typeFlutterField(page, 'Password', password);
-    await clickFlutterButton(page, 'Sign in', true);
+  await waitForFlutterSemantics(page);
+
+  // Step 1: email, then Continue.
+  await typeFlutterField(page, 'Email', email);
+  await clickFlutterButton(page, 'Continue', false, 15_000);
+
+  // Step 2: password, then submit. Pressing Enter in the password field is
+  // the most reliable submit path for a Flutter form - a coordinate click on
+  // the "Sign in" button can land before the field's focus/blur cycle settles,
+  // leaving the form unsubmitted. Retry both ways until the URL leaves the
+  // sign-in page.
+  await waitForFlutterSemantics(page);
+  await typeFlutterField(page, 'Password', password);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    if (!page.url().includes('sign-in')) break;
+    await clickFlutterButton(page, 'Sign in', false, 5_000).catch(() => undefined);
+    await page.waitForTimeout(400);
+    if (!page.url().includes('sign-in')) break;
   }
+
   await assertSignedIn(page, email);
   logStep(`[harness] signed in ${email} at ${appURL}`);
 }
