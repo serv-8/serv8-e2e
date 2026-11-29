@@ -102,25 +102,49 @@ export async function globalSetup(): Promise<void> {
     'globalSetup: verify org (provisioning barrier)',
   );
 
-  const staffEnv = await cliDoSettled('sys', 'env', 'create', {
-    org_id: orgId,
-    display_name: 'Staff',
-    name: staffEnvSlug,
-    slug: staffEnvSlug,
-    env_type: 'staging',
-  });
-  assertCliOk(staffEnv, 'globalSetup: create staff env');
-  const staffEnvId = (staffEnv.json as { id: string }).id;
+  // ── 3. Vertical init + enroll - BEFORE the envs (order is load-bearing) ──
+  //
+  // `vertical init/enroll` seeds each service's Shield policy sets into the
+  // SYSTEM env. Sys copies every `origin='platform'` set from the SYSTEM env
+  // into a new tenant env at env creation (`seed_env_platform_policies_tx`,
+  // called from `provision_env_access`). Create the envs FIRST and that copy
+  // never runs, so Shield fails closed with `policy.no_set_for_env` on every
+  // tenant request and the app shows "Could not load". Enroll, then create.
+  const repos = serv8RepoDirs();
+  logStep(`[globalSetup] vertical init/enroll over ${repos.length} repo dirs`);
+  assertCliOk(await verticalInit(repos), 'globalSetup: vertical init');
+  assertCliOk(await verticalEnroll(repos), 'globalSetup: vertical enroll');
 
-  const prodEnv = await cliDoSettled('sys', 'env', 'create', {
-    org_id: orgId,
-    display_name: 'Production',
-    name: envSlug,
-    slug: envSlug,
-    env_type: 'production',
-  });
-  assertCliOk(prodEnv, 'globalSetup: create prod env');
-  const prodEnvId = (prodEnv.json as { id: string }).id;
+  // ── 4. Tenant envs (find-or-create so a re-run converges) ──────────
+  async function ensureEnv(
+    slug: string,
+    displayName: string,
+    envType: 'staging' | 'production',
+  ): Promise<string> {
+    const existing = await cliCall('sys', 'GET', `/v1/e?org_id=${orgId}`);
+    assertCliOk(existing, 'globalSetup: list envs for org');
+    const eroot = existing.json as
+      | { items?: Array<{ id: string; slug?: string; name?: string }> }
+      | Array<{ id: string; slug?: string; name?: string }>;
+    const eitems = Array.isArray(eroot) ? eroot : (eroot?.items ?? []);
+    const hit = eitems.find((e) => (e.slug ?? e.name) === slug);
+    if (hit) {
+      logStep(`[globalSetup] env ${slug} exists (reusing ${hit.id})`);
+      return hit.id;
+    }
+    const created = await cliDoSettled('sys', 'env', 'create', {
+      org_id: orgId,
+      display_name: displayName,
+      name: slug,
+      slug,
+      env_type: envType,
+    });
+    assertCliOk(created, `globalSetup: create ${slug} env`);
+    return (created.json as { id: string }).id;
+  }
+
+  const staffEnvId = await ensureEnv(staffEnvSlug, 'Staff', 'staging');
+  const prodEnvId = await ensureEnv(envSlug, 'Production', 'production');
 
   assertCliOk(
     await cliCallSettled('sys', 'GET', `/v1/env/${prodEnvId}`),
@@ -129,12 +153,6 @@ export async function globalSetup(): Promise<void> {
 
   // Org + env creation granted Dana new scopes; refresh the token.
   await cliRefreshToken(dana.email, dana.password);
-
-  // ── 3. Vertical init + enroll (S-A-02, S-A-03) ─────────────────────
-  const repos = serv8RepoDirs();
-  logStep(`[globalSetup] vertical init/enroll over ${repos.length} repo dirs`);
-  assertCliOk(await verticalInit(repos), 'globalSetup: vertical init');
-  assertCliOk(await verticalEnroll(repos), 'globalSetup: vertical enroll');
 
   // ── 4. Install the five app instances from the store ───────────────
   const listings = await cliCall('app', 'GET', '/v1/app/store/listings');
