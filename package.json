@@ -1,0 +1,42 @@
+{
+  "name": "serv8-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serv8 vertical end-to-end test suites - every service and all five apps, driven through the browser UI and the BFF proxy only.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --use-openssl-ca node_modules/@playwright/test/cli.js test",
+    "test:all": "node --use-openssl-ca node_modules/@playwright/test/cli.js test",
+    "test:provisioning": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/a_provisioning.spec.ts",
+    "test:catalogue": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/b_catalogue.spec.ts",
+    "test:ticket": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/c_ticket_lifecycle.spec.ts",
+    "test:problem": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/d_problem_kedb.spec.ts",
+    "test:cmdb": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/e_cmdb_blast.spec.ts",
+    "test:change": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/f_change_release.spec.ts",
+    "test:security": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/g_security_containment.spec.ts",
+    "test:operations": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/h_operations.spec.ts",
+    "test:supplier": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/i_supplier_customer.spec.ts",
+    "test:improvement": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/j_improvement.spec.ts",
+    "test:governance": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/k_governance.spec.ts",
+    "test:mcp": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/l_mcp.spec.ts",
+    "test:tenancy": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/m_multitenancy.spec.ts",
+    "test:events": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/n_events_audit.spec.ts",
+    "test:failure": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/o_failure_degradation.spec.ts",
+    "test:app-contracts": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/p_app_contracts.spec.ts",
+    "test:promotion": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/q_promotion.spec.ts",
+    "test:validation": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/r_validation.spec.ts",
+    "test:manual-mode": "node --use-openssl-ca node_modules/@playwright/test/cli.js test tests/s_manual_mode.spec.ts",
+    "install-browsers": "playwright install chromium",
+    "lint": "tsc --noEmit",
+    "guard": "tsx scripts/guard-no-backdoor.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

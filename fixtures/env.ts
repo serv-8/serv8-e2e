@@ -1,0 +1,97 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Serv8:E2E
+// SPDX-License-Identifier: Apache-2.0
+
+// fixtures/env.ts - tree-root `.env` loader (the fleet's own configuration).
+//
+// The suite tests the deployment the operator actually booted, so its target
+// configuration is read from the SAME `.env` the fleet boots from. There is NO
+// fallback domain literal: when nothing defines `SENTIN8_DOMAIN` the run fails
+// here - never mid-test against URLs nothing serves (DESIGN.md §9, the E2E
+// layer's "URLs are derived, never guessed" rule).
+//
+// Second job: feed the SPAWNED sentin8-cli. A vertical group `.env` (DSN-only)
+// cuts off dotenvy's walk-up, so `planeEnv()` in fixtures/cli.ts copies the
+// loader's values into every spawn env.
+
+import { readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+/** Variables read from the tree root `.env` by this suite. */
+const DOTENV_VARS = [
+  'SENTIN8_DOMAIN',
+  'SENTIN8_REPO_ROOT',
+  'SENTIN8_CLI_BIN',
+  // Fleet TLS posture: the CLI is a rustls client whose key-exchange offer is
+  // keyed off SENTIN8_TLS_PQ_MODE. A fleet booted `classical` rejects the
+  // default `exclusive` offer, so the posture must reach every CLI child.
+  'SENTIN8_TLS_PQ_MODE',
+  'SENTIN8_TLS_CIPHER_PROFILE',
+  'SENTIN8_TLS_CLIENT_AUTH',
+  'SENTIN8_MTLS_CLIENT_AUTH',
+] as const;
+
+function repoRoot(): string {
+  if (process.env.SENTIN8_REPO_ROOT) return resolve(process.env.SENTIN8_REPO_ROOT);
+  // fixtures/env.ts → fixtures/ → serv8-e2e/ → serv8/ (group) → tree root.
+  return resolve(import.meta.dirname ?? '.', '..', '..', '..');
+}
+
+/**
+ * Load the tree-root `.env` into `process.env` for the suite's own variables.
+ * Idempotent and import-time safe. A variable already in the real environment
+ * is never overwritten.
+ */
+function loadTreeEnv(): void {
+  const path = join(repoRoot(), '.env');
+  if (!existsSync(path)) return; // environment-only runs are fine.
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf-8');
+  } catch {
+    return;
+  }
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0 || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    if (!(DOTENV_VARS as readonly string[]).includes(key)) continue;
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (value.length === 0) continue;
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadTreeEnv();
+
+/**
+ * The platform root domain the suite (and the fleet) targets. Hard error when
+ * neither the environment nor the tree-root `.env` defines it.
+ */
+export function platformDomain(): string {
+  const domain = process.env.SENTIN8_DOMAIN;
+  if (!domain || domain.trim().length === 0) {
+    throw new Error(
+      'SENTIN8_DOMAIN is not set - the serv8 e2e suite derives every target URL ' +
+        'from it. Export it or define it in the tree-root .env ' +
+        `(searched: ${join(repoRoot(), '.env')}); there is no fallback domain.`,
+    );
+  }
+  return domain;
+}
+
+/** The resolved tree root, as this module resolved it. */
+export function treeRoot(): string {
+  return repoRoot();
+}

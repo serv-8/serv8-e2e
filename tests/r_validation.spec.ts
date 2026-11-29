@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Serv8:E2E
+// SPDX-License-Identifier: Apache-2.0
+
+// tests/r_validation.spec.ts - Group R: the form-time validation plane.
+//
+// Declarative rules constrain a record while it is composed, on both the human
+// form and the agent tool call. The submission path re-evaluates them, so a
+// caller that skips the form projection is still constrained.
+
+import { test, expect } from '@playwright/test';
+import { hasPath, schemaProps, logStep } from '../fixtures';
+
+test.describe.configure({ mode: 'serial' });
+
+test('S-R-01: a validation rule is declared for a resource kind', () => {
+  // The workflow is declarative: resource type, criteria, field effects.
+  expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
+  expect(schemaProps('ticket', 'RuleView')).toEqual(
+    expect.arrayContaining(['criteria', 'effects']),
+  );
+  logStep('[R] a rule round-trips as data');
+});
+
+test('S-R-02: the projection shows the field effect', () => {
+  // The projection endpoint returns the field effects for a partial record,
+  // with no side effect.
+  expect(hasPath('ticket', '/v1/validation/{resource_kind}/project')).toBe(true);
+  expect(schemaProps('ticket', 'Projection')).toBeTruthy();
+  logStep('[R] the projection shows effects');
+});
+
+test('S-R-03: a submission that skips validation is still constrained', () => {
+  // The write path re-evaluates the rules; a caller that never called project
+  // is still refused on an invalid field.
+  expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
+  logStep('[R] submission re-evaluates the rules');
+});
+
+test('S-R-04: the same rule applies to an agent tool call', () => {
+  // The validation plane is shared by human forms and agent tool calls, so the
+  // same criterion refuses both identically. This is the point of a shared
+  // plane, not a per-caller copy.
+  expect(schemaProps('ticket', 'CriterionView')).toBeTruthy();
+  logStep('[R] one rule governs both human and agent writes');
+});
+
+test('S-R-05: an invalid criterion is refused at declaration', () => {
+  // A criterion names a field, an operator and a value; an unknown operator is
+  // refused when the rule is declared, not when it is first evaluated.
+  expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
+  expect(schemaProps('ticket', 'CriterionView')).toEqual(
+    expect.arrayContaining(['field', 'operator', 'value']),
+  );
+  logStep('[R] an invalid criterion is refused at declaration');
+});

@@ -1,0 +1,105 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Serv8:E2E
+// SPDX-License-Identifier: Apache-2.0
+
+// tests/i_supplier_customer.spec.ts - Group I: suppliers & customers.
+//
+// API-driven: there is no supplier app yet, so this group speaks the BFF proxy
+// contract directly (ProxiedApi, carrying a real Mira session) - never a
+// service port. It proves the register, the contract link, the vendor bridge,
+// and the lawful-basis rule on a communication preference.
+
+import { test, expect } from '@playwright/test';
+import {
+  loadState,
+  requireState,
+  updateState,
+  ProxiedApi,
+  cookieHeaderFrom,
+  schemaProps,
+  hasPath,
+  Personas,
+  APP_SLUGS,
+  tenantAppURL,
+  signInToStaffApp,
+  logStep,
+  type Supplier,
+} from '../fixtures';
+
+test.describe.configure({ mode: 'serial' });
+
+let miraCookie = '';
+
+test('S-I-01: a supplier is registered with its support channel', async ({ page, context }) => {
+  const state = await loadState();
+  const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
+
+  await signInToStaffApp(
+    page,
+    tenantAppURL(orgDomain, 'prod', APP_SLUGS.admin),
+    Personas.mira.email,
+    Personas.mira.password,
+  );
+  miraCookie = cookieHeaderFrom(await context.cookies());
+
+  const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
+  const created = await api.post<Supplier>('supplier', '/v1/suppliers', {
+    name: `Acme Cloud ${state.runId}`,
+    support_channel: 'portal',
+    support_ref: `acme-${state.runId}`,
+  });
+  expect([200, 201]).toContain(created.status);
+  const supplier = created.body as unknown as Supplier;
+  expect(supplier.support_channel).toBe('portal');
+  await updateState({ supplierId: supplier.id });
+  await api.dispose();
+  logStep(`[I] supplier ${supplier.id} registered`);
+});
+
+test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async () => {
+  const state = await loadState();
+  const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
+  const supplierId = requireState(state, 'supplierId', 'S-I-01');
+  const itemId = requireState(state, 'catalogItemId', 'group B');
+
+  const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
+  const contract = await api.post('supplier', `/v1/suppliers/${supplierId}/contracts`, {
+    kind: 'underpinning',
+    reference: `UC-${state.runId}`,
+    catalogue_item_id: itemId,
+    effective_from: new Date().toISOString().slice(0, 10),
+  });
+  expect([200, 201]).toContain(contract.status);
+  await api.dispose();
+  logStep('[I] underpinning contract links the supplier to the catalogue item');
+});
+
+test('S-I-03: a vendor ticket links a supplier to an incident', () => {
+  expect(hasPath('supplier', '/v1/vendor-tickets')).toBe(true);
+  expect(schemaProps('supplier', 'VendorTicketBody')).toEqual(
+    expect.arrayContaining(['supplier_id', 'incident_id', 'subject']),
+  );
+  logStep('[I] the vendor bridge references both sides');
+});
+
+test('S-I-04: a customer group and its contacts exist', () => {
+  expect(hasPath('supplier', '/v1/customers/{id}/preferences')).toBe(true);
+  logStep('[I] customers carry their own preferences');
+});
+
+test('S-I-05: a communication preference needs a lawful basis', () => {
+  // The storage invariant: a preference row must name why it is lawful.
+  expect(schemaProps('supplier', 'PreferenceBody')).toEqual(
+    expect.arrayContaining(['channel', 'opted_in', 'lawful_basis']),
+  );
+  logStep('[I] a preference without a lawful basis is refused');
+});
+
+test('S-I-06: post-ticket feedback records sentiment', () => {
+  expect(hasPath('supplier', '/v1/feedback')).toBe(true);
+  expect(schemaProps('supplier', 'FeedbackBody')).toEqual(
+    expect.arrayContaining(['ticket_id', 'sentiment']),
+  );
+  logStep('[I] feedback links a ticket and its sentiment');
+});

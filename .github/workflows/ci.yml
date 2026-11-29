@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# The e2e suite needs a booted fleet, which CI does not provide; this lane runs
+# the parts that do not: the type-check and the no-backdoor guard. The full
+# suite runs against a provisioned fleet (make test).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run guard

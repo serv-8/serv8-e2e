@@ -1,0 +1,258 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Serv8:E2E
+// SPDX-License-Identifier: Apache-2.0
+
+// tests/global-setup.ts - runs ONCE before all test files.
+//
+// Provisioning happens entirely through the sentin8-cli binary (never the Dash
+// UI, never SQL). The steps mirror docs/SCENARIOS.md group A:
+//
+//   1. CLI sign-in as Dana (the platform operator for this run).
+//   2. serv8 org + staff/prod envs.
+//   3. Vertical init (11 migrations) then enroll (11 services, 5 apps).
+//   4. App instances installed from the store listings.
+//   5. Staff users (Ravi, Mira, Sam, Cara, Ana, Pat, Lena, Uma) + group
+//      membership in each app instance group, so the staff apps accept them.
+//
+// The resulting org/env/hostname data is written to `.e2e-state.json` and read
+// by every group. If any setup step has no API, that is a product gap to fix in
+// the backend - never a reason to reach for SQL (DESIGN.md §9).
+
+import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
+import {
+  Personas,
+  APP_SLUGS,
+  RUN_ID,
+  DOMAIN,
+  orgDomain,
+  treeRoot,
+} from '../fixtures/testdata.js';
+import {
+  runCli,
+  cliCall,
+  cliDoSettled,
+  cliCallSettled,
+  cliSignIn,
+  cliRefreshToken,
+  assertCliOk,
+  verticalInit,
+  verticalEnroll,
+} from '../fixtures/cli.js';
+import { saveState } from '../fixtures/state.js';
+import { logStep } from '../fixtures/log.js';
+
+let done = false;
+
+/** The eleven service repo dirs + five app repo dirs, discovered on disk. */
+function serv8RepoDirs(): string[] {
+  // serv8-e2e/../ → the vertical group; every serv8-* dir with a
+  // service-registration.json is a registration fragment.
+  const groupRoot = join(treeRoot(), 'serv8');
+  return readdirSync(groupRoot)
+    .filter((d) => d.startsWith('serv8-') && d !== 'serv8-e2e')
+    .map((d) => join(groupRoot, d))
+    .filter((p) => {
+      try {
+        readdirSync(p);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+}
+
+export async function globalSetup(): Promise<void> {
+  if (done) return;
+  done = true;
+
+  const dana = Personas.dana;
+  const orgSlug = `serv8-${RUN_ID}`;
+  const envSlug = 'prod';
+  const staffEnvSlug = 'staff';
+
+  // ── 1. CLI sign-in as Dana ─────────────────────────────────────────
+  await cliSignIn(dana.email, dana.password);
+  assertCliOk(await runCli(['whoami']), 'globalSetup: whoami after sign-in');
+
+  // ── 2. Org + envs ──────────────────────────────────────────────────
+  const declaredOrgDomain = orgDomain(orgSlug);
+
+  let org = await cliDoSettled('sys', 'org', 'create', {
+    display_name: `Serv8 E2E ${RUN_ID}`,
+    name: orgSlug,
+    slug: orgSlug,
+    domain: declaredOrgDomain,
+  });
+  // A same-window re-run collides on the slug; reuse the existing org.
+  if (org.exitCode !== 0 && /HTTP 409|already exists|Conflict/i.test(org.stderr + org.stdout)) {
+    logStep(`[globalSetup] org ${orgSlug} exists (reusing)`);
+    const listed = await runCli(['call', 'sys', 'GET', '/v1/o?limit=200']);
+    const items = (listed.json as Array<{ id: string; slug?: string }>) ?? [];
+    const existing = items.find((o) => o.slug === orgSlug);
+    if (!existing) {
+      throw new Error(`globalSetup: org ${orgSlug} conflicts but is not listed`);
+    }
+    org = { ...org, exitCode: 0, json: existing } as typeof org;
+  }
+  assertCliOk(org, 'globalSetup: create serv8 org');
+  const orgId = (org.json as { id: string }).id;
+  const resolvedOrgDomain =
+    (org.json as { custom_domain?: string }).custom_domain ?? declaredOrgDomain;
+
+  // Provisioning barrier: wait for the creator's access-model membership.
+  assertCliOk(
+    await cliCallSettled('sys', 'GET', `/v1/org/${orgId}`),
+    'globalSetup: verify org (provisioning barrier)',
+  );
+
+  const staffEnv = await cliDoSettled('sys', 'env', 'create', {
+    org_id: orgId,
+    display_name: 'Staff',
+    name: staffEnvSlug,
+    slug: staffEnvSlug,
+    env_type: 'staging',
+  });
+  assertCliOk(staffEnv, 'globalSetup: create staff env');
+  const staffEnvId = (staffEnv.json as { id: string }).id;
+
+  const prodEnv = await cliDoSettled('sys', 'env', 'create', {
+    org_id: orgId,
+    display_name: 'Production',
+    name: envSlug,
+    slug: envSlug,
+    env_type: 'production',
+  });
+  assertCliOk(prodEnv, 'globalSetup: create prod env');
+  const prodEnvId = (prodEnv.json as { id: string }).id;
+
+  assertCliOk(
+    await cliCallSettled('sys', 'GET', `/v1/env/${prodEnvId}`),
+    'globalSetup: verify prod env',
+  );
+
+  // Org + env creation granted Dana new scopes; refresh the token.
+  await cliRefreshToken(dana.email, dana.password);
+
+  // ── 3. Vertical init + enroll (S-A-02, S-A-03) ─────────────────────
+  const repos = serv8RepoDirs();
+  logStep(`[globalSetup] vertical init/enroll over ${repos.length} repo dirs`);
+  assertCliOk(await verticalInit(repos), 'globalSetup: vertical init');
+  assertCliOk(await verticalEnroll(repos), 'globalSetup: vertical enroll');
+
+  // ── 4. Install the five app instances from the store ───────────────
+  const listings = await cliCall('app', 'GET', '/v1/app/store/listings');
+  assertCliOk(listings, 'globalSetup: list app store listings');
+  const listingItems =
+    ((listings.json as { items?: Array<{ id: string; app_slug: string }> }).items ??
+      (listings.json as Array<{ id: string; app_slug: string }>)) ?? [];
+  const listingId = (slug: string): string => {
+    const hit = listingItems.find((l) => l.app_slug === slug);
+    if (!hit) {
+      throw new Error(
+        `globalSetup: listing ${slug} not in store (${listingItems.length} listings) - ` +
+          'did vertical enroll register the apps?',
+      );
+    }
+    return hit.id;
+  };
+
+  const staffAuthUrl = `https://auth.${staffEnvSlug}.${resolvedOrgDomain}`;
+  const instanceIds: Record<string, string> = {};
+  const appHostnames: Record<string, string> = {};
+
+  for (const [key, slug] of Object.entries(APP_SLUGS)) {
+    const isStaffApp = key !== 'portal';
+    const body: Record<string, unknown> = {
+      listing_id: listingId(slug),
+      instance_name: `Serv8 ${key}`,
+    };
+    if (isStaffApp) body.auth_url = staffAuthUrl;
+    const resp = await cliCall('app', 'POST', '/v1/app/setup', body, prodEnvId);
+    assertCliOk(resp, `globalSetup: install ${slug}`);
+
+    const hostname = `${slug}.${envSlug}.${resolvedOrgDomain}`;
+    const authMode = await cliCall(
+      'sys',
+      'GET',
+      `/v1/app-instance/auth-mode?hostname=${encodeURIComponent(hostname)}`,
+    );
+    assertCliOk(authMode, `globalSetup: auth-mode lookup for ${slug}`);
+    instanceIds[key] =
+      (authMode.json as { application_id?: string }).application_id ?? '';
+    appHostnames[key] = hostname;
+    logStep(`[globalSetup] installed ${slug} → ${hostname}`);
+  }
+
+  // ── 5. Staff users + group membership ──────────────────────────────
+  // Staff users live in the org-scoped (staff) Auth env.
+  const staffUsers: Array<{ key: string; persona: typeof Personas[keyof typeof Personas]; groups: string[] }> = [
+    { key: 'ravi', persona: Personas.ravi, groups: ['sentin8:env:admins'] },
+    { key: 'mira', persona: Personas.mira, groups: ['sentin8:env:admins'] },
+    { key: 'sam', persona: Personas.sam, groups: ['desk'] },
+    { key: 'cara', persona: Personas.cara, groups: ['approvals'] },
+    { key: 'ana', persona: Personas.ana, groups: ['desk'] },
+    { key: 'pat', persona: Personas.pat, groups: ['desk'] },
+    { key: 'lena', persona: Personas.lena, groups: ['board'] },
+    { key: 'uma', persona: Personas.uma, groups: ['admin'] },
+  ];
+
+  async function ensureGroupMember(groupName: string, userId: string, label: string): Promise<void> {
+    const groups = await cliCall('auth', 'GET', '/v1/admin/groups', undefined, staffEnvId);
+    assertCliOk(groups, `globalSetup: list groups (${label})`);
+    const root = groups.json as
+      | { groups?: Array<{ id: string; name: string }> }
+      | Array<{ id: string; name: string }>;
+    const items = Array.isArray(root) ? root : (root?.groups ?? []);
+    let group = items.find((g) => g.name === groupName);
+    if (!group) {
+      const created = await cliCall('auth', 'POST', '/v1/admin/groups', { name: groupName }, staffEnvId);
+      assertCliOk(created, `globalSetup: create group ${groupName}`);
+      group = created.json as { id: string; name: string };
+    }
+    await cliCall('auth', 'POST', `/v1/admin/groups/${group.id}/members`, { user_id: userId }, staffEnvId);
+    logStep(`[globalSetup] ${label}`);
+  }
+
+  for (const { key, persona, groups } of staffUsers) {
+    const created = await cliCall('auth', 'POST', '/v1/admin/users', {
+      email: persona.email,
+      first_name: persona.firstName,
+      last_name: persona.lastName,
+      password: persona.password,
+      group_ids: [],
+    }, staffEnvId);
+    assertCliOk(created, `globalSetup: create staff user ${key}`);
+    const userId = (created.json as { id: string }).id;
+
+    for (const g of groups) {
+      if (g === 'sentin8:env:admins') {
+        await ensureGroupMember(g, userId, `${key} → ${g}`);
+        continue;
+      }
+      // App instance group: `sentin8:app:{instance_id}` (provisioned by setup).
+      const instanceId = instanceIds[g];
+      const groupName = instanceId
+        ? `sentin8:app:${instanceId}`
+        : `sentin8:app:serv8_${g}`;
+      await ensureGroupMember(groupName, userId, `${key} → ${groupName}`);
+    }
+  }
+
+  // ── Persist provisioning output for every group ────────────────────
+  await saveState({
+    runId: RUN_ID,
+    domain: DOMAIN,
+    orgId,
+    orgDomain: resolvedOrgDomain,
+    staffEnvId,
+    prodEnvId,
+    instanceIds,
+    appHostnames,
+    markers: { staffAuthUrl },
+  });
+  logStep(`[globalSetup] complete - state written (org=${orgSlug})`);
+}
+
+export default globalSetup;
