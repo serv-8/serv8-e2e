@@ -177,25 +177,49 @@ export async function globalSetup(): Promise<void> {
 
   for (const [key, slug] of Object.entries(APP_SLUGS)) {
     const isStaffApp = key !== 'portal';
-    const body: Record<string, unknown> = {
-      listing_id: listingId(slug),
-      instance_name: `Serv8 ${key}`,
-    };
-    if (isStaffApp) body.auth_url = staffAuthUrl;
-    const resp = await cliCall('app', 'POST', '/v1/app/setup', body, prodEnvId);
-    assertCliOk(resp, `globalSetup: install ${slug}`);
-
     const hostname = `${slug}.${envSlug}.${resolvedOrgDomain}`;
-    const authMode = await cliCall(
+
+    // Find-or-install: a reused org already has its instances, and a second
+    // `app setup` collides on `app_instances_hostname_key` (500). Resolve the
+    // existing instance's id first and only install when it is absent.
+    const existing = await cliCall(
       'sys',
       'GET',
       `/v1/app-instance/auth-mode?hostname=${encodeURIComponent(hostname)}`,
     );
-    assertCliOk(authMode, `globalSetup: auth-mode lookup for ${slug}`);
-    instanceIds[key] =
-      (authMode.json as { application_id?: string }).application_id ?? '';
+    let instanceId =
+      existing.exitCode === 0
+        ? ((existing.json as { application_id?: string }).application_id ?? '')
+        : '';
+
+    if (!instanceId) {
+      const body: Record<string, unknown> = {
+        listing_id: listingId(slug),
+        instance_name: `Serv8 ${key}`,
+      };
+      if (isStaffApp) body.auth_url = staffAuthUrl;
+      const resp = await cliCall('app', 'POST', '/v1/app/setup', body, prodEnvId);
+      if (
+        resp.exitCode !== 0 &&
+        !/duplicate key|already exists|conflict/i.test(resp.stderr + resp.stdout)
+      ) {
+        assertCliOk(resp, `globalSetup: install ${slug}`);
+      }
+      const again = await cliCall(
+        'sys',
+        'GET',
+        `/v1/app-instance/auth-mode?hostname=${encodeURIComponent(hostname)}`,
+      );
+      assertCliOk(again, `globalSetup: auth-mode lookup for ${slug}`);
+      instanceId =
+        (again.json as { application_id?: string }).application_id ?? '';
+      logStep(`[globalSetup] installed ${slug} → ${hostname}`);
+    } else {
+      logStep(`[globalSetup] ${slug} instance exists (${instanceId})`);
+    }
+
+    instanceIds[key] = instanceId;
     appHostnames[key] = hostname;
-    logStep(`[globalSetup] installed ${slug} → ${hostname}`);
   }
 
   // ── 5. Staff users + group membership ──────────────────────────────
@@ -238,16 +262,52 @@ export async function globalSetup(): Promise<void> {
     logStep(`[globalSetup] ${label}`);
   }
 
+  // Find-or-create each staff identity: a reused org already has them, and a
+  // second create returns 409. The list is `{ users: [...] }`.
+  const existingUsers = await cliCall('auth', 'GET', '/v1/admin/users', undefined, staffEnvId);
+  assertCliOk(existingUsers, 'globalSetup: list existing staff users');
+  const userRoot = existingUsers.json as
+    | { users?: Array<{ id: string; email: string }> }
+    | Array<{ id: string; email: string }>;
+  const existingList = Array.isArray(userRoot) ? userRoot : (userRoot?.users ?? []);
+  const byEmail = new Map(existingList.map((u) => [u.email.toLowerCase(), u.id]));
+
   for (const { key, persona, groups } of staffUsers) {
-    const created = await cliCall('auth', 'POST', '/v1/admin/users', {
-      email: persona.email,
-      first_name: persona.firstName,
-      last_name: persona.lastName,
-      password: persona.password,
-      group_ids: [],
-    }, staffEnvId);
-    assertCliOk(created, `globalSetup: create staff user ${key}`);
-    const userId = (created.json as { id: string }).id;
+    let userId = byEmail.get(persona.email.toLowerCase());
+
+    if (!userId) {
+      const created = await cliCall('auth', 'POST', '/v1/admin/users', {
+        email: persona.email,
+        first_name: persona.firstName,
+        last_name: persona.lastName,
+        password: persona.password,
+        group_ids: [],
+      }, staffEnvId);
+      if (created.exitCode === 0 && created.json) {
+        userId = (created.json as { id: string }).id;
+        byEmail.set(persona.email.toLowerCase(), userId);
+      } else if (/409|already exists|conflict/i.test(created.stderr + created.stdout)) {
+        // Lost a creation race - re-list and take the id.
+        const again = await cliCall('auth', 'GET', '/v1/admin/users', undefined, staffEnvId);
+        assertCliOk(again, 'globalSetup: re-list staff users');
+        const aroot = again.json as
+          | { users?: Array<{ id: string; email: string }> }
+          | Array<{ id: string; email: string }>;
+        const alist = Array.isArray(aroot) ? aroot : (aroot?.users ?? []);
+        userId = alist.find((u) => u.email.toLowerCase() === persona.email.toLowerCase())?.id;
+        if (!userId) {
+          throw new Error(`globalSetup: user ${persona.email} conflicts but is not listed`);
+        }
+      } else {
+        assertCliOk(created, `globalSetup: create staff user ${key}`);
+      }
+    } else {
+      logStep(`[globalSetup] staff user ${key} exists (${userId})`);
+    }
+
+    if (!userId) {
+      throw new Error(`globalSetup: staff user ${persona.email} has no id`);
+    }
 
     for (const g of groups) {
       if (g === 'sentin8:env:admins') {
