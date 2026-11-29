@@ -129,7 +129,7 @@ export const APP_SLUGS = {
   approvals: 'serv8-approvals',
 } as const;
 
-// The eleven services, keyed by their enrolled leaf (the BFF proxy segment is
+// The serv8 services, keyed by their enrolled leaf (the BFF proxy segment is
 // the leaf WITHOUT the vertical prefix: `serv8-ticket` → `ticket`).
 export const SERVICE_LEAVES = [
   'agent',

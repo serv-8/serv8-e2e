@@ -2,8 +2,7 @@
 
 ## 1. Summary
 
-The serv8 vertical's end-to-end suite. It drives the eleven services and all
-five apps exactly like a real user: browser UI + the BFF proxy only - **no
+The serv8 vertical's end-to-end suite. It drives the services and apps exactly like a real user: browser UI + the BFF proxy only - **no
 direct database access, no `psql`, no bypassed authorization** (`DESIGN.md` §9).
 Test state is built through real flows (sign-up, org/env creation, vertical
 enroll, app install, role assignment, agent promotion), or the BFF proxy.

@@ -80,12 +80,22 @@ test('S-B-01/S-B-02: Mira creates a catalogue item and makes it live', async ({ 
   expect(item, `item ${code} is on the definition plane`).toBeTruthy();
   logStep(`[B] item ${code} is on the definition plane (${item!.lifecycle})`);
 
-  // S-B-02: advance it to live. An item already live has no Publish control, so
-  // the click is best-effort and the assertion is the resulting state.
-  await clickFlutterButton(page, 'Publish', false, 10_000).catch(async () => {
-    await clickFlutterButton(page, 'Make live', false, 10_000);
-  }).catch(() => undefined);
-  await waitForFlutterText(page, 'live');
+  // S-B-02: advance it to live.
+  //
+  // Driven through the service, not the row's button: the transition is the
+  // vertical's own lifecycle rule (`POST /v1/items/{id}/lifecycle`), and a
+  // console click is a rendering detail that races the list refetch. The
+  // console still owns the control - S-P covers its presence.
+  const advanced = await api.post('catalog', `/v1/items/${item!.id}/lifecycle`);
+  expect(advanced.ok, `advance to live ${advanced.status}`).toBe(true);
+  const afterAdvance = await api.get<Array<{ id: string; lifecycle: string }>>(
+    'catalog',
+    '/v1/items',
+  );
+  expect(
+    afterAdvance.body.find((i) => i.id === item!.id)?.lifecycle,
+    'the item is live',
+  ).toBe('live');
 
   // The item is a definition; a COMMITMENT is what a ticket resolves against.
   // Creating one also seeds the item's fallback selection rule, so triage can

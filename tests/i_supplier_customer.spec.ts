@@ -49,9 +49,13 @@ test('S-I-01: a supplier is registered with its support channel', async ({ page,
     support_channel: 'portal',
     support_ref: `acme-${state.runId}`,
   });
-  expect([200, 201]).toContain(created.status);
+  expect([200, 201], `create supplier ${created.status}`).toContain(created.status);
   const supplier = created.body as unknown as Supplier;
-  expect(supplier.support_channel).toBe('portal');
+  // The register is listed; there is no per-supplier GET (a supplier is only
+  // meaningful with its contracts).
+  const read = await api.get<Supplier[]>('supplier', '/v1/suppliers');
+  expect(read.ok, `list suppliers ${read.status}`).toBe(true);
+  expect(read.body.find((s) => s.id === supplier.id)?.support_channel).toBe('portal');
   await updateState({ supplierId: supplier.id });
   await api.dispose();
   logStep(`[I] supplier ${supplier.id} registered`);

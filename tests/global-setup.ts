@@ -10,7 +10,7 @@
 //
 //   1. CLI sign-in as Dana (the platform operator for this run).
 //   2. serv8 org + staff/prod envs.
-//   3. Vertical init (11 migrations) then enroll (11 services, 5 apps).
+//   3. Vertical init (one migration per service) then enroll (services + apps).
 //   4. App instances installed from the store listings.
 //   5. Staff users (Ravi, Mira, Sam, Cara, Ana, Pat, Lena, Uma) + group
 //      membership in each app instance group, so the staff apps accept them.

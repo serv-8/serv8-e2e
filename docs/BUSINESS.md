@@ -52,7 +52,7 @@
 ## 4. Coverage
 
 The scenario catalogue (`docs/SCENARIOS.md`) covers all 14 FitSM process codes
-across the 11 services and all 5 apps. Its §5 matrix traces each BR-* to the
+across every service and every app. Its §5 matrix traces each BR-* to the
 scenarios that prove it, so an auditor reads one table and sees the whole claim.
 
 ## 5. Success Criteria

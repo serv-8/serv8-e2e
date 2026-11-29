@@ -96,18 +96,38 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
 
-  // The catalogue item to classify against: the one group B created, or - when
-  // this file runs on its own against an environment whose state was written by
-  // an earlier session - whatever the store currently offers. A triage with no
-  // definition to resolve against records no commitment, so this is required.
-  const catalogueCode =
-    state.catalogItemCode ?? `SVC-${state.runId}`;
+  // `catalogueCode` is resolved from the store AFTER sign-in (below).
 
   await signInToStaffApp(page, deskURL, Personas.sam.email, Personas.sam.password);
   await waitForFlutterText(page, 'Tickets');
 
-  // The ticket Eli raised is at the top of the queue (soonest clock first).
+  // The catalogue item to classify against: the live one group B created, or -
+  // when this file runs on its own - the newest live item the store offers. A
+  // triage with no definition to resolve against records no commitment, so the
+  // code is resolved from the store rather than assumed.
+  let catalogueCode = state.catalogItemCode ?? '';
+  if (!catalogueCode) {
+    const probe = await ProxiedApi.forApp(
+      orgDomain,
+      'prod',
+      APP_SLUGS.desk,
+      cookieHeaderFrom(await context.cookies()),
+    );
+    const live = await probe.get<Array<{ code: string; lifecycle: string }>>(
+      'catalog',
+      '/v1/items',
+    );
+    catalogueCode =
+      live.body.find((i) => i.lifecycle === 'live')?.code ??
+      `SVC-${state.runId}`;
+    await probe.dispose();
+  }
+
+  // S-C-01 raised a NEW ticket moments ago, and the queue sorts by the next
+  // clock - so the row at the top with this title is that one. (Re-runs leave
+  // older, already-triaged copies of the same title behind.)
   await waitForFlutterText(page, 'Laptop will not boot');
+  await page.waitForTimeout(1_000);
   await clickFlutterButton(page, 'Laptop will not boot');
 
   // Triage: the dialog OPENS with the classification defaults already chosen
@@ -127,6 +147,24 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   await page.waitForTimeout(400);
   await clickFlutterButton(page, 'Triage', true, 10_000);
 
+  // The desk opened ONE specific ticket; record it so S-C-04 verifies the same
+  // row instead of whichever triaged ticket happens to sort first.
+  {
+    const api = await ProxiedApi.forApp(
+      orgDomain,
+      'prod',
+      APP_SLUGS.desk,
+      cookieHeaderFrom(await context.cookies()),
+    );
+    const list = await api.get<Ticket[]>('ticket', '/v1/incidents?state=triaged');
+    const opened = list.body
+      .filter((t) => t.title === 'Laptop will not boot')
+      .sort((a, b) => (a.opened_at < b.opened_at ? 1 : -1))[0];
+    incidentId = opened?.id ?? '';
+    logStep(`[C] triaged ticket is ${incidentId}`);
+    await api.dispose();
+  }
+
   // S-C-05: the triaged ticket shows its clocks and commitment.
   await waitForFlutterText(page, 'triaged');
   await waitForFlutterText(page, 'Commitment');
@@ -144,9 +182,8 @@ test('S-C-04: triage records the matching selection rule', async () => {
 
   const list = await api.get<Ticket[]>('ticket', '/v1/incidents?state=triaged');
   expect(list.ok, `list triaged ${list.status}`).toBe(true);
-  const ticket = list.body.find((t) => t.title === 'Laptop will not boot');
-  expect(ticket, 'the triaged ticket is present').toBeTruthy();
-  incidentId = ticket!.id;
+  const ticket = list.body.find((t) => t.id === incidentId);
+  expect(ticket, 'the ticket S-C-03 triaged is present').toBeTruthy();
   expect(ticket!.state).toBe('triaged');
   // A resolved commitment carries a service level and the rule that chose it.
   expect(
@@ -163,9 +200,14 @@ test('S-C-06/S-C-07: waiting on the customer pauses the clock and folds the inte
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
 
-  // Move to in_progress, then awaiting_customer (the pause).
-  await api.post('ticket', `/v1/incidents/${incidentId}/transition`, { to: 'in_progress' });
-  await api.post('ticket', `/v1/incidents/${incidentId}/transition`, { to: 'awaiting_customer' });
+  // The lifecycle ladder is `triaged → awaiting_customer → in_progress`: the
+  // pause is a branch off TRIAGED, and it is resumed into work. (There is no
+  // `in_progress → awaiting_customer` edge - a ticket already being worked does
+  // not silently become a wait.)
+  const toWait = await api.post('ticket', `/v1/incidents/${incidentId}/transition`, {
+    to: 'awaiting_customer',
+  });
+  expect(toWait.ok, `transition to awaiting_customer ${toWait.status}`).toBe(true);
 
   const paused = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
   expect(paused.body.state).toBe('awaiting_customer');

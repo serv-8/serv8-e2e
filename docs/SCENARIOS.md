@@ -9,8 +9,8 @@
 ## 1. What this suite is, and is not
 
 **It is** the top layer of the serv8 test pyramid: real users, real browsers,
-real BFF-proxied HTTP, against a booted fleet. It proves that the eleven
-services and five apps compose into the fourteen FitSM processes - not that any
+real BFF-proxied HTTP, against a booted fleet. It proves that the
+services and apps compose into the fourteen FitSM processes - not that any
 one of them works in isolation (that is each service's `tests/`).
 
 **It is not** a place to test business math. A blast-radius traversal, a
@@ -56,7 +56,7 @@ service(s) and app(s) it exercises.
 
 | Group | Scenarios | Services | Apps |
 |---|---:|---|---|
-| A. Provisioning & enrollment | 7 | all 11 | Admin |
+| A. Provisioning & enrollment | 7 | all | Admin |
 | B. Catalogue & commitments | 8 | catalog | Admin, Desk |
 | C. Ticket lifecycle & clocks | 12 | ticket, catalog | Portal, Desk |
 | D. Known errors & problems | 8 | problem, ticket | Desk, Portal |
@@ -86,11 +86,11 @@ enrollment enforces its governance asserts.
 | ID | Scenario | Passes when |
 |---|---|---|
 | S-A-01 | Operator signs up and provisions an org | `whoami` resolves; the org exists |
-| S-A-02 | Vertical init creates the `serv8` database and applies all 11 migrations | `vertical init` exits 0; every migration is recorded |
-| S-A-03 | Vertical enroll registers 11 services, 5 apps, scopes, triggers, schedules | `vertical enroll` exits 0; the app store lists all five app slugs |
+| S-A-02 | Vertical init creates the `serv8` database and applies every migration | `vertical init` exits 0; every migration is recorded |
+| S-A-03 | Vertical enroll registers every service and app, with scopes, triggers, schedules | `vertical enroll` exits 0; the app store lists all five app slugs |
 | S-A-04 | Enroll refuses a vertical with an ownerless process | enroll exits non-zero; the error names the process |
 | S-A-05 | Enroll refuses a binding above `shadow` at seed time | enroll exits non-zero |
-| S-A-06 | All 11 services report healthy after boot | every `/v1/health` returns 200 with its own service name |
+| S-A-06 | Every service reports healthy after boot | every `/v1/health` returns 200 with its own service name |
 | S-A-07 | All 5 app instances resolve their runtime context | each app host returns an active context with its own app slug |
 
 ### Group B - Catalogue & commitments

@@ -47,9 +47,12 @@ test('S-G-01: a signal opens a security case', async ({ page, context }) => {
     category: 'credential',
     evidence_ref: `siem-${state.runId}`,
   });
-  expect([200, 201]).toContain(opened.status);
+  expect([200, 201], `open case ${opened.status}`).toContain(opened.status);
+  // The create answers with the new id; severity is read back from the queue.
   caseId = (opened.body as unknown as SecurityCase).id;
-  expect((opened.body as unknown as SecurityCase).severity).toBe('high');
+  const read = await api.get<SecurityCase[]>('secops', '/v1/security-incidents');
+  expect(read.ok, `list cases ${read.status}`).toBe(true);
+  expect(read.body.find((c) => c.id === caseId)?.severity).toBe('high');
   await api.dispose();
   await updateState({ securityCaseId: caseId });
   logStep(`[G] security case ${caseId} opened`);

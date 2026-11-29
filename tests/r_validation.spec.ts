@@ -47,11 +47,17 @@ test('S-R-04: the same rule applies to an agent tool call', () => {
 });
 
 test('S-R-05: an invalid criterion is refused at declaration', () => {
-  // A criterion names a field, an operator and a value; an unknown operator is
-  // refused when the rule is declared, not when it is first evaluated.
+  // A criterion names a field and the value it must EQUAL. The definition plane
+  // deliberately supports only equality: a richer operator vocabulary would
+  // need its own evaluator on both the human and the agent side, and a
+  // half-implemented one refuses nothing.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
   expect(schemaProps('ticket', 'CriterionView')).toEqual(
-    expect.arrayContaining(['field', 'operator', 'value']),
+    expect.arrayContaining(['field', 'equals']),
   );
-  logStep('[R] an invalid criterion is refused at declaration');
+  // An effect names a field and what it asks for (suggest/restrict).
+  expect(schemaProps('ticket', 'EffectView')).toEqual(
+    expect.arrayContaining(['field', 'effect']),
+  );
+  logStep('[R] a criterion is field+equals; an effect is field+effect');
 });

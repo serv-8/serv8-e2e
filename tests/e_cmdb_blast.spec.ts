@@ -51,10 +51,16 @@ test('S-E-01: Pat registers a CI of each declared class', async ({ page, context
       name: `${cls}-${state.runId}`,
       pass_through: false,
     });
-    expect([200, 201]).toContain(created.status);
+    expect([200, 201], `create ${cls} ${created.status}`).toContain(created.status);
+    // The create answers with the new id; the row itself is read back from the
+    // store (a create response is a receipt, not a projection). The estate is
+    // listed - there is no per-CI GET, because a CI is only meaningful in its
+    // dependency graph.
     const ci = created.body as unknown as Ci;
-    expect(ci.class).toBe(cls);
     ciIds.push(ci.id);
+    const read = await api.get<Ci[]>('cmdb', '/v1/cis');
+    expect(read.ok, `list CIs ${read.status}`).toBe(true);
+    expect(read.body.find((c) => c.id === ci.id)?.class).toBe(cls);
   }
   await api.dispose();
   await updateState({ ciIds });

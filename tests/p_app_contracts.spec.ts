@@ -20,6 +20,7 @@ import {
   waitForFlutterText,
   getFlutterTexts,
   logStep,
+  clickFlutterButton,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -50,7 +51,9 @@ test('S-P-02: Desk shows blast-radius honesty flags', async ({ page }) => {
     Personas.pat.email,
     Personas.pat.password,
   );
-  await page.getByText('Estate').first().click().catch(() => undefined);
+  // The nav rail entry is a Flutter control: click it through the harness (a
+  // raw DOM click lands on the label's text node and Flutter never routes it).
+  await clickFlutterButton(page, 'Estate', false, 20_000);
   await waitForFlutterText(page, 'Estate', 20_000);
   // Pick a CI and compute; the result renders the four honesty flags.
   const texts = await getFlutterTexts(page);

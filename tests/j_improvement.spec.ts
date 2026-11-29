@@ -48,9 +48,13 @@ test('S-J-01: Uma creates an improvement with an owner and benefit', async ({ pa
     expected_benefit: 'Cut handle time by 30 percent',
     expected_roi: 1.8,
   });
-  expect([200, 201]).toContain(created.status);
+  expect([200, 201], `create improvement ${created.status}`).toContain(created.status);
   const improvement = created.body as unknown as Improvement;
-  expect(improvement.owner_sub).toBe(Personas.uma.email);
+  const read = await api.get<Improvement[]>('csi', '/v1/improvements');
+  expect(read.ok, `list improvements ${read.status}`).toBe(true);
+  expect(read.body.find((i) => i.id === improvement.id)?.owner_sub).toBe(
+    Personas.uma.email,
+  );
   await updateState({ improvementId: improvement.id });
   await api.dispose();
   logStep(`[J] improvement ${improvement.id} created`);

@@ -9,7 +9,7 @@
 // flow); this spec asserts the observable outcome rather than repeating it, and
 // proves the two negative asserts enrollment must enforce (S-A-04, S-A-05).
 //
-//   S-A-06  all 11 services report healthy
+//   S-A-06  every service reports healthy
 //   S-A-07  all 5 app instances resolve their runtime context
 //   S-A-03b the store lists all five serv8 apps
 //   S-A-04  enroll refuses an ownerless process   (asserted from the migration)
@@ -40,7 +40,7 @@ test('S-A-03b: the store lists all five serv8 apps', async () => {
   logStep(`[A] five app instances: ${Object.values(hostnames).join(', ')}`);
 });
 
-test('S-A-06: all eleven services report healthy', async () => {
+test('S-A-06: every service reports healthy', async () => {
   // The service health route is reached through its internal hostname. A
   // healthy service answers 200 with its own name; a misrouted one answers for
   // a different service, which this asserts against.

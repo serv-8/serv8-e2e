@@ -16,6 +16,12 @@ import {
   logStep,
 } from '../fixtures';
 
+// Node built-ins and the tree root are imported statically: this file is an ES
+// module, so `require` is not defined at all.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { treeRoot } from '../fixtures/testdata.js';
+
 test.describe.configure({ mode: 'serial' });
 
 test('S-N-01: intake publishes an event a consumer can act from', () => {
@@ -64,9 +70,6 @@ test('S-N-05: a run with no decision record is a defect', () => {
 test('S-N-06: the event name matches the declared family', () => {
   // Event names follow `vertical:service:resource:operation`. This reads the
   // ticket contract crate's event constants and checks the shape.
-  const { readFileSync } = require('node:fs') as typeof import('node:fs');
-  const { join } = require('node:path') as typeof import('node:path');
-  const { treeRoot } = require('../fixtures/testdata.js') as typeof import('../fixtures/testdata.js');
   const src = readFileSync(
     join(treeRoot(), 'serv8', 'serv8-sdk', 'crates', 'ticket', 'contracts', 'src', 'lib.rs'),
     'utf-8',

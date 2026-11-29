@@ -50,6 +50,20 @@ function planeEnv(): NodeJS.ProcessEnv {
     ...process.env,
     HOME: CLI_HOME,
     SENTIN8_REPO_ROOT: root,
+    // The isolated HOME is for credential ISOLATION (the operator token), but
+    // the CLI also needs the PLATFORM's workload identities: `vertical init`
+    // opens its pool as the platform role, whose certificate pair lives in the
+    // run directory. Without this the CLI cannot reach the database at all
+    // ("no workload certificate pair for PostgreSQL role 'sentin8'").
+    SENTIN8_M2M_CREDENTIALS_DIR:
+      process.env.SENTIN8_M2M_CREDENTIALS_DIR ??
+      join(root, '.run', 'secrets', 'm2m-credentials'),
+    // The operator/DDL role (`sentin8`) presents the FIXED `postgres-ops` pair,
+    // which `make infra-tls` writes to `secrets/infra-tls`, not to the m2m dir.
+    SENTIN8_INFRA_TLS_DIR:
+      process.env.SENTIN8_INFRA_TLS_DIR ?? join(root, '.run', 'secrets', 'infra-tls'),
+    SENTIN8_SECRETS_DIR: process.env.SENTIN8_SECRETS_DIR ?? join(root, '.run', 'secrets'),
+    SENTIN8_RUN_DIR: process.env.SENTIN8_RUN_DIR ?? join(root, '.run'),
     SENTIN8_DOMAIN: process.env.SENTIN8_DOMAIN,
     SENTIN8_TLS_PQ_MODE: process.env.SENTIN8_TLS_PQ_MODE,
     SENTIN8_TLS_CIPHER_PROFILE: process.env.SENTIN8_TLS_CIPHER_PROFILE,
@@ -318,7 +332,7 @@ export async function cliRefreshToken(
   await cliSignIn(email, password);
 }
 
-/** Initialize the serv8 vertical's schema (all 11 migrations). */
+/** Initialize the serv8 vertical's schema (one migration per service). */
 export async function verticalInit(repoDirs: string[]): Promise<CliResult> {
   return runCli(['vertical', 'init', ...repoDirs]);
 }

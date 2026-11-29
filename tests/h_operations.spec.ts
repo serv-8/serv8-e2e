@@ -42,13 +42,27 @@ test('S-H-01: Lena sets availability targets with RTO/RPO', async ({ page, conte
   lenaCookie = cookieHeaderFrom(await context.cookies());
 
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.board, lenaCookie);
-  const itemId = requireState(state, 'catalogItemId', 'group B') as unknown as string;
+  // The service the availability target covers: the live catalogue item group B
+  // created, else the newest live one the store offers. Resolved from the store
+  // rather than assumed, so this file also runs on its own.
+  const catalogue = await api.get<Array<{ id: string; lifecycle: string }>>(
+    'catalog',
+    '/v1/items',
+  );
+  expect(catalogue.ok, `list catalogue items ${catalogue.status}`).toBe(true);
+  expect(Array.isArray(catalogue.body), 'the item list is an array').toBe(true);
+  const itemId =
+    state.catalogItemId ??
+    catalogue.body.find((i) => i.lifecycle === 'live')?.id;
+  expect(itemId, 'a live catalogue item exists').toBeTruthy();
   const put = await api.put<AvailabilityTarget>('ops', '/v1/availability-targets', {
     item_id: itemId,
     target_pct: 99.95,
     rto_minutes: 60,
     rpo_minutes: 15,
-    tier: 'gold',
+    // The declared tier vocabulary is `critical` | `standard` - the service
+    // refuses anything else rather than storing an unrankable class.
+    tier: 'critical',
   });
   expect([200, 201]).toContain(put.status);
   await api.dispose();
