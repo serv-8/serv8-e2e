@@ -109,11 +109,17 @@ export async function getFlutterTexts(page: Page): Promise<string[]> {
  */
 async function findFlutterControl(
   page: Page,
-  text: string,
+  text: string | readonly string[],
   exact: boolean,
 ): Promise<{ x: number; y: number; label: string } | null> {
+  // A SET of accepted spellings, resolved in ONE pass. Trying them one after
+  // another with a full timeout each meant the first miss cost the caller the
+  // whole wait: the apps render "Sign In" while the harness asked for "Sign
+  // in", so every sign-in burned 30s before the fallback found the button on
+  // its first poll.
+  const wanted = typeof text === 'string' ? [text] : text;
   return page.evaluate(
-    ({ text, exact }) => {
+    ({ wanted, exact }) => {
       const nodes = Array.from(document.querySelectorAll<HTMLElement>('flt-semantics'));
 
       const interactive = (n: HTMLElement): boolean => {
@@ -140,9 +146,13 @@ async function findFlutterControl(
         if (own) return own;
         return interactive(n) ? (n.textContent ?? '').trim() : '';
       };
-      const isExact = (l: string): boolean => l === text;
+      const isExact = (l: string): boolean =>
+        wanted.some((w) => l === w) ||
+        // Case is not a meaningful distinction in a UI label: "Sign In" and
+        // "Sign in" are the same control and must never cost a timeout.
+        wanted.some((w) => l.toLowerCase() === w.toLowerCase());
       const isFuzzy = (l: string): boolean =>
-        l.toLowerCase().includes(text.toLowerCase());
+        wanted.some((w) => l.toLowerCase().includes(w.toLowerCase()));
 
       const boxes = nodes
         .filter((n) => interactive(n))
@@ -155,7 +165,9 @@ async function findFlutterControl(
         // on the row while "Triage decides the routing" is page copy, and
         // preferring the copy leaves the app untouched. Smallest area then wins
         // among equals, because the outermost node is a container.
-        .filter(({ label }) => (exact ? isExact(label) : isFuzzy(label)))
+        // An exact hit is always tried, even in fuzzy mode: it is free to
+        // check and it is the correct control by construction.
+        .filter(({ label }) => isExact(label) || (!exact && isFuzzy(label)))
         .sort((a, b) => {
           const ae = isExact(a.label) ? 0 : 1;
           const be = isExact(b.label) ? 0 : 1;
@@ -180,7 +192,7 @@ async function findFlutterControl(
       }
       return { x, y, label: labelOf(n) };
     },
-    { text, exact },
+    { wanted, exact },
   );
 }
 
@@ -201,7 +213,7 @@ async function findFlutterControl(
  */
 export async function clickFlutterButton(
   page: Page,
-  text: string,
+  text: string | readonly string[],
   exact = false,
   timeout = SEMANTICS_TIMEOUT,
 ): Promise<void> {
@@ -209,14 +221,16 @@ export async function clickFlutterButton(
   if (!found) {
     // Diagnose with what IS on screen: the usual cause is a label that only
     // exists as static text, or a screen that never finished rendering.
+    const wanted = typeof text === 'string' ? [text] : text;
     const visible = await getFlutterTexts(page);
+    const stem = wanted[0]!.toLowerCase().slice(0, 6);
     const near = visible
-      .filter((t) => t.toLowerCase().includes(text.toLowerCase().slice(0, 6)))
+      .filter((t) => t.toLowerCase().includes(stem))
       .slice(0, 6);
     const hint = near.length ? `; similar text present: ${JSON.stringify(near)}` : '';
     throw new Error(
-      `clickFlutterButton: no interactive control labelled "${text}" ` +
-        `after ${timeout}ms${hint}`,
+      `clickFlutterButton: no interactive control labelled ` +
+        `${JSON.stringify(wanted)} after ${timeout}ms${hint}`,
     );
   }
 
@@ -235,19 +249,32 @@ export async function clickFlutterButton(
  */
 export async function probeFlutterControl(
   page: Page,
-  text: string,
+  text: string | readonly string[],
   timeout = SEMANTICS_TIMEOUT,
   exact = false,
 ): Promise<{ x: number; y: number; label: string } | null> {
-  await waitForFlutterSemantics(page, timeout);
+  // A probe is often issued ACROSS a navigation - right after a click that
+  // submits a form, say. While the document is being replaced the execution
+  // context is destroyed and the lookup throws; that is "not yet", not a
+  // missing control, so it must not abort the wait.
+  const attempt = async (): Promise<
+    { x: number; y: number; label: string } | null
+  > => {
+    try {
+      await waitForFlutterSemantics(page, Math.min(timeout, 5_000));
+      return await findFlutterControl(page, text, exact);
+    } catch {
+      return null;
+    }
+  };
 
   // The tree populates asynchronously and re-renders on navigation, so poll
   // rather than sampling once: an immediate miss is not an absent control.
   const deadline = Date.now() + timeout;
-  let found = await findFlutterControl(page, text, exact);
+  let found = await attempt();
   while (!found && Date.now() < deadline) {
     await page.waitForTimeout(150);
-    found = await findFlutterControl(page, text, exact);
+    found = await attempt();
   }
   return found;
 }
@@ -309,10 +336,10 @@ export async function signInToStaffApp(
 ): Promise<void> {
   await gotoCertWarm(page, appURL);
   await waitForFlutterSemantics(page);
-  // Landing page → sign in.
-  await clickFlutterButton(page, 'Sign in', true, 30_000).catch(async () => {
-    await clickFlutterButton(page, 'Sign In', true, 30_000);
-  });
+  // Landing page → sign in. The apps render "Sign In"; older harness text said
+  // "Sign in". Both are accepted in a single lookup, so a spelling difference
+  // costs nothing instead of a full timeout before the fallback.
+  await clickFlutterButton(page, ['Sign In', 'Sign in'], true, 30_000);
   await waitForFlutterSemantics(page);
 
   // Step 1: email, then Continue.
@@ -330,7 +357,11 @@ export async function signInToStaffApp(
     await page.keyboard.press('Enter');
     await page.waitForTimeout(400);
     if (!page.url().includes('sign-in')) break;
-    await clickFlutterButton(page, 'Sign in', false, 5_000).catch(() => undefined);
+    await probeFlutterControl(page, ['Sign in', 'Sign In'], 2_000).then(
+      async (found) => {
+        if (found) await page.mouse.click(found.x, found.y);
+      },
+    );
     await page.waitForTimeout(400);
     if (!page.url().includes('sign-in')) break;
   }
@@ -494,9 +525,7 @@ export async function signInOnHostedForm(
 /** Sign out through the app's user menu (never by clearing cookies). */
 export async function signOutViaUI(page: Page): Promise<void> {
   await waitForFlutterSemantics(page);
-  await clickFlutterButton(page, 'Sign out', false, 15_000).catch(async () => {
-    await page.getByRole('button', { name: /sign out|log out/i }).first().click();
-  });
+  await clickFlutterButton(page, ['Sign out', 'Log out'], false, 15_000);
   logStep('[harness] signed out via UI');
 }
 
