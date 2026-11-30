@@ -62,6 +62,16 @@ export async function globalSetup(): Promise<void> {
   if (done) return;
   done = true;
 
+  // The engine's mandatory preflight, BEFORE any provisioning mutation:
+  // no-backdoor scan (a spec must never reach a DB/DSN/raw port) and subtitle
+  // coverage (every scenario states the business consequence of failing).
+  // Both replaced this suite's local guard-no-backdoor.ts, which covered only
+  // the first (engine DESIGN.md §5).
+  const { assertNoBackdoor, assertSubtitles } = await import('@sentin8/e2e-engine/guards');
+  const testsDir = join(process.cwd(), 'tests');
+  assertNoBackdoor(testsDir);
+  assertSubtitles(testsDir);
+
   const dana = Personas.dana;
   const orgSlug = `serv8-${RUN_ID}`;
   const envSlug = 'prod';
