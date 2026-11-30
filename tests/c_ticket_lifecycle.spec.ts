@@ -23,6 +23,7 @@ import {
   updateState,
   signInToStaffApp,
   clickFlutterButton,
+  probeFlutterControl,
   typeFlutterField,
   waitForFlutterText,
   ProxiedApi,
@@ -168,12 +169,16 @@ test(
     catalogueCode = liveCode as string;
   }
 
-  // S-C-01 raised a NEW ticket moments ago, and the queue sorts by the next
-  // clock - so the row at the top with this title is that one. (Re-runs leave
-  // older, already-triaged copies of the same title behind.)
+  // S-C-01 raised a NEW ticket moments ago, and re-runs leave older,
+  // already-triaged copies of the same title behind. Filter to `New` first so
+  // the row picked is the UNTRIAGED one: a triaged ticket's detail panel offers
+  // only "Wait on customer" and "Resolve", so without this filter the Triage
+  // control this scenario depends on is not on screen at all.
   await waitForFlutterText(page, 'Laptop will not boot');
+  await clickFlutterButton(page, 'New', true, 10_000);
   await page.waitForTimeout(1_000);
   await clickFlutterButton(page, 'Laptop will not boot');
+  await page.waitForTimeout(600);
 
   // Triage: the dialog OPENS with the classification defaults already chosen
   // (type incident, priority P3, medium urgency/impact), so the dialog's own
@@ -211,8 +216,21 @@ test(
   }
 
   // S-C-05: the triaged ticket shows its clocks and commitment.
-  await waitForFlutterText(page, 'triaged');
-  await waitForFlutterText(page, 'Commitment');
+  //
+  // Triaging MOVED the ticket out of the `New` filter this scenario selected
+  // it under, so the list is empty and the record has to be reopened from the
+  // state it now lives in. Asserting on the old filter would only ever time out.
+  await clickFlutterButton(page, 'Triaged', true, 10_000);
+  await waitForFlutterText(page, 'Laptop will not boot', 20_000);
+  // The row may still be the SELECTED one across the filter change, and
+  // clicking a selected row deselects it - so open it only when the record
+  // pane is not already showing the commitments.
+  if (!(await probeFlutterControl(page, 'Commitment', 2_000))) {
+    await clickFlutterButton(page, 'Laptop will not boot');
+    await page.waitForTimeout(600);
+  }
+  await waitForFlutterText(page, 'Commitment', 20_000);
+  await waitForFlutterText(page, 'Clock', 20_000);
 
   samCookie = cookieHeaderFrom(await context.cookies());
   logStep('The desk triaged the ticket and all three clocks render on the record');

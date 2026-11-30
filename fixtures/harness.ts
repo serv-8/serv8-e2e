@@ -94,12 +94,110 @@ export async function getFlutterTexts(page: Page): Promise<string[]> {
 }
 
 /**
- * Click a Flutter button by its semantics label.
+ * Locate a Flutter control's hit point in the semantics tree.
  *
- * Flutter CanvasKit positions the semantics node absolutely and Playwright's
- * actionability checks intermittently reject it ("not stable" / "not visible"),
- * so this clicks the centre of the bounding box with a raw mouse event - what a
- * user does and always lands - falling back to a forced click.
+ * The semantics tree is the only reliable surface: a Flutter web build paints
+ * one canvas, and the DOM nodes over it are absolutely positioned and mostly
+ * `pointer-events: none` (the engine hit-tests the canvas itself, not the DOM),
+ * so `document.elementFromPoint` and Playwright's actionability checks both
+ * describe the WRONG node. What reliably identifies a control is the semantics
+ * node carrying `flt-tappable` and/or `role="button"`/`"checkbox"`.
+ *
+ * Returns `null` when no INTERACTIVE node carries the label. That distinction
+ * matters: a plain text node with the same words is not clickable, and clicking
+ * its centre is a silent no-op - the failure this helper exists to prevent.
+ */
+async function findFlutterControl(
+  page: Page,
+  text: string,
+  exact: boolean,
+): Promise<{ x: number; y: number; label: string } | null> {
+  return page.evaluate(
+    ({ text, exact }) => {
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>('flt-semantics'));
+
+      const interactive = (n: HTMLElement): boolean => {
+        const role = n.getAttribute('role') ?? '';
+        return (
+          n.hasAttribute('flt-tappable') ||
+          role === 'button' ||
+          role === 'checkbox' ||
+          role === 'link' ||
+          role === 'menuitem' ||
+          role === 'tab' ||
+          n.hasAttribute('aria-checked')
+        );
+      };
+
+      // An `aria-label` names THIS node. `textContent` is an AGGREGATE of every
+      // descendant, so a container's text contains the labels of all its
+      // children - matching on it finds the panel, not the button, and clicking
+      // the panel's centre hits nothing. Text is therefore only a fallback for
+      // an interactive node that carries no label of its own (an icon+label
+      // button, whose child text is the only name it has).
+      const labelOf = (n: HTMLElement): string => {
+        const own = (n.getAttribute('aria-label') ?? '').trim();
+        if (own) return own;
+        return interactive(n) ? (n.textContent ?? '').trim() : '';
+      };
+      const isExact = (l: string): boolean => l === text;
+      const isFuzzy = (l: string): boolean =>
+        l.toLowerCase().includes(text.toLowerCase());
+
+      const boxes = nodes
+        .filter((n) => interactive(n))
+        .map((n) => {
+          const label = labelOf(n);
+          return { n, label, r: n.getBoundingClientRect() };
+        })
+        .filter(({ r }) => r.width > 0 && r.height > 0)
+        // An EXACT label always outranks a substring hit: "Triage" is a control
+        // on the row while "Triage decides the routing" is page copy, and
+        // preferring the copy leaves the app untouched. Smallest area then wins
+        // among equals, because the outermost node is a container.
+        .filter(({ label }) => (exact ? isExact(label) : isFuzzy(label)))
+        .sort((a, b) => {
+          const ae = isExact(a.label) ? 0 : 1;
+          const be = isExact(b.label) ? 0 : 1;
+          if (ae !== be) return ae - be;
+          return a.r.width * a.r.height - b.r.width * b.r.height;
+        });
+      if (!boxes.length) return null;
+
+      // Bring the control into view BEFORE reading its coordinates. A row below
+      // the fold reports a `y` outside the viewport, and a raw mouse click at
+      // that point lands on whatever is actually under those pixels - which is
+      // how a click could be reported as landing while the app never moved.
+      const { n } = boxes[0];
+      n.scrollIntoView({ block: 'center', inline: 'center' });
+      const r = n.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      // A point outside the viewport cannot be clicked, so report the control
+      // as unreachable rather than pretending the click landed.
+      if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
+        return null;
+      }
+      return { x, y, label: labelOf(n) };
+    },
+    { text, exact },
+  );
+}
+
+/**
+ * Click a Flutter control by its semantics label.
+ *
+ * Flutter CanvasKit positions semantics nodes absolutely, so Playwright's
+ * actionability checks intermittently reject a real control ("not stable" /
+ * "not visible"). This resolves the control in the semantics tree and clicks
+ * its centre with a raw mouse event - what a user does, and what the engine
+ * hit-tests.
+ *
+ * It THROWS when no interactive control carries the label. A click that lands
+ * on static text, an overlay, or nothing at all is a no-op, and reporting it as
+ * "clicked: Triage" would make the run narrate an action it never performed -
+ * the app then simply does not move, and the failure surfaces far away as a
+ * confusing timeout. Failing HERE names the control that was missing.
  */
 export async function clickFlutterButton(
   page: Page,
@@ -107,74 +205,53 @@ export async function clickFlutterButton(
   exact = false,
   timeout = SEMANTICS_TIMEOUT,
 ): Promise<void> {
-  await waitForFlutterSemantics(page, timeout);
-  // EXACT label first, always. A substring match is ambiguous on any screen
-  // where the label is also part of a sentence - "Sign In" is a button AND the
-  // first words of "Sign in to work the service desk.", and the substring
-  // lookup hit the sentence, so the click landed on static text and the flow
-  // silently stayed put. The caller's `exact` flag now only widens the search
-  // when the precise label is absent.
-  const precise = page.getByRole('button', { name: text, exact: true }).first();
-  const button =
-    exact || (await precise.count())
-      ? precise.or(page.getByText(text, { exact: true })).first()
-      : page.getByRole('button', { name: text }).or(page.getByText(text)).first();
-
-  // Wait for the control before falling through: the semantics tree is
-  // populated asynchronously, so an immediate miss is not an absent control.
-  const appeared = await button
-    .waitFor({ state: 'visible', timeout: Math.min(timeout, 8_000) })
-    .then(() => true)
-    .catch(() => false);
-  if (appeared) {
-    const box = await button.boundingBox();
-    if (box) {
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      logStep(`[harness] clicked: ${text}`);
-      return;
-    }
+  const found = await probeFlutterControl(page, text, timeout, exact);
+  if (!found) {
+    // Diagnose with what IS on screen: the usual cause is a label that only
+    // exists as static text, or a screen that never finished rendering.
+    const visible = await getFlutterTexts(page);
+    const near = visible
+      .filter((t) => t.toLowerCase().includes(text.toLowerCase().slice(0, 6)))
+      .slice(0, 6);
+    const hint = near.length ? `; similar text present: ${JSON.stringify(near)}` : '';
+    throw new Error(
+      `clickFlutterButton: no interactive control labelled "${text}" ` +
+        `after ${timeout}ms${hint}`,
+    );
   }
 
-  // Fallback: an icon+label button (`FilledButton.icon`, `ElevatedButton.icon`)
-  // renders its label as a child text node but the semantics NODE carries no
-  // accessible name, so neither `getByRole('button', {name})` nor a strict
-  // `getByText` locates it. Resolve it from the semantics tree instead: find
-  // the smallest node whose text is the label and click its centre.
-  const box = await page.evaluate((label) => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>('flt-semantics'));
-    // Prefer a real BUTTON node: clicking the label's text node lands on static
-    // text, and Flutter routes a tap by the hit-test result, so an unnamed
-    // icon+label button never receives it. The button is the nearest
-    // `role="button"` node whose text is the label.
-    // A button's accessible name is `aria-label` when set, else its text. Both
-    // shapes occur: `Semantics(button: true, label: ...)` sets the attribute
-    // while a plain `FilledButton.icon` only contributes child text.
-    const nameOf = (n: HTMLElement) =>
-      (n.getAttribute('aria-label') ?? '').trim() ||
-      (n.textContent ?? '').trim();
-    const buttons = all
-      .filter((n) => n.getAttribute('role') === 'button')
-      .filter((n) => nameOf(n) === label)
-      .map((n) => n.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0);
-    if (buttons.length) {
-      buttons.sort((a, b) => a.width * a.height - b.width * b.height);
-      const r = buttons[0];
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }
-    const texts = all
-      .filter((n) => nameOf(n) === label)
-      .map((n) => n.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0);
-    if (!texts.length) return null;
-    texts.sort((a, b) => a.width * a.height - b.width * b.height);
-    const r = texts[0];
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  }, text);
-  if (!box) throw new Error(`clickFlutterButton: no control labelled "${text}"`);
-  await page.mouse.click(box.x, box.y);
-  logStep(`[harness] clicked (semantics fallback): ${text}`);
+  await page.mouse.click(found.x, found.y);
+  logStep(`[harness] clicked: ${text}`);
 }
+
+/**
+ * Report whether an interactive control with this label is on screen, without
+ * clicking it.
+ *
+ * For an OPTIONAL step: "click it if it is there" is legitimate, but the caller
+ * must then narrate whichever branch it took. Probing first keeps the caption
+ * truthful, where swallowing a failed click made it claim an action that never
+ * happened.
+ */
+export async function probeFlutterControl(
+  page: Page,
+  text: string,
+  timeout = SEMANTICS_TIMEOUT,
+  exact = false,
+): Promise<{ x: number; y: number; label: string } | null> {
+  await waitForFlutterSemantics(page, timeout);
+
+  // The tree populates asynchronously and re-renders on navigation, so poll
+  // rather than sampling once: an immediate miss is not an absent control.
+  const deadline = Date.now() + timeout;
+  let found = await findFlutterControl(page, text, exact);
+  while (!found && Date.now() < deadline) {
+    await page.waitForTimeout(150);
+    found = await findFlutterControl(page, text, exact);
+  }
+  return found;
+}
+
 
 /**
  * Type into a Flutter text field.

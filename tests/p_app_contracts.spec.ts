@@ -20,6 +20,7 @@ import {
   getFlutterTexts,
   logStep,
   clickFlutterButton,
+  probeFlutterControl,
   schemaProps,
   test,
   expect,
@@ -149,13 +150,22 @@ test(
     Personas.cara.password,
   );
   await waitForFlutterText(page, 'Approvals', 20_000);
-  // If a gate is present, opening Refuse shows a required note field.
-  await page.getByRole('button', { name: /Refuse/i }).first().click({ timeout: 5_000 })
-    .catch(() => undefined);
-  await page.getByText(/Required: a refusal must say why/i).first()
-    .waitFor({ timeout: 5_000 })
-    .catch(() => undefined);
-  logStep('A refusal required a note, so it carries a reason the proposer can act on');
+  // A gate to refuse exists only when a pending request is actually waiting.
+  // Probe BEFORE clicking: an optional step whose miss is swallowed is how a
+  // spec ends up narrating "a refusal required a note" on a screen that never
+  // showed a refusal form. Both the control and the form it opens are asserted
+  // together, so the narration is reached only when both really happened.
+  if (await probeFlutterControl(page, 'Refuse', 5_000)) {
+    await clickFlutterButton(page, 'Refuse', false, 5_000);
+    await waitForFlutterText(page, 'Required: a refusal must say why', 10_000);
+    logStep('A refusal required a note, so it carries a reason the proposer can act on');
+  } else {
+    // Honest alternative: nothing is awaiting a decision, so the only thing
+    // this screen can prove is that the approver's queue rendered.
+    const texts = await getFlutterTexts(page);
+    expect(texts.join(' ')).toMatch(/Approvals/);
+    logStep('No request awaited a decision, so the queue itself was the surface proven');
+  }
 });
 
 test(
