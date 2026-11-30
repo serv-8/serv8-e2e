@@ -22,6 +22,42 @@
 import type { Page, BrowserContext } from '@playwright/test';
 import { logStep } from './log.js';
 
+/**
+ * How long to hold the last frame before the page changes.
+ *
+ * A headed run is watched, and a screen that is replaced the instant an
+ * assertion passes cannot be read. Every navigation - and every click that
+ * replaces the view - waits this long first, so each screen is on display for
+ * at least a second. Overridable (`S8_E2E_PAUSE_MS=0` disables it); HEADLESS
+ * runs skip it entirely, because nobody is looking and the suite is serial.
+ */
+function pauseMs(): number {
+  const explicit = process.env.S8_E2E_PAUSE_MS;
+  if (explicit !== undefined) {
+    const n = Number.parseInt(explicit, 10);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+  const headed =
+    process.env.PLAYWRIGHT_HEADED === 'true' ||
+    process.env.S8_E2E_OVERLAY === 'true';
+  if (!headed) return 0;
+  if (process.env.PLAYWRIGHT_HEADLESS === 'true') return 0;
+  return 1_000;
+}
+
+/**
+ * Hold the current screen for the readability pause.
+ *
+ * Call this immediately BEFORE an action that will replace the view. It never
+ * throws and never delays a headless run.
+ */
+export async function holdForViewer(page: Page): Promise<void> {
+  const ms = pauseMs();
+  if (ms <= 0) return;
+  if (page.isClosed()) return;
+  await page.waitForTimeout(ms).catch(() => undefined);
+}
+
 /** How long to wait for the Flutter engine to populate its semantics tree. */
 const SEMANTICS_TIMEOUT = 20_000;
 
@@ -46,6 +82,8 @@ export async function waitForFlutterSemantics(
 
 /** Navigate to a host, tolerating the on-demand TLS mint on the first hit. */
 export async function gotoCertWarm(page: Page, url: string): Promise<void> {
+  // The first attempt leaves whatever the previous page was showing.
+  await holdForViewer(page);
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -234,6 +272,8 @@ export async function clickFlutterButton(
     );
   }
 
+  // Hold the screen the viewer is currently reading before it is replaced.
+  await holdForViewer(page);
   await page.mouse.click(found.x, found.y);
   // Report the label that actually matched, never the set of candidates: the
   // narration should say what was clicked, not what might have been.

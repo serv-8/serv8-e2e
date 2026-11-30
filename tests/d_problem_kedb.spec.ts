@@ -21,6 +21,7 @@ import {
   APP_SLUGS,
   tenantAppURL,
   signInToStaffApp,
+  clickFlutterButton,
   logStep,
   type Problem,
   type KnownErrorLookup,
@@ -69,7 +70,7 @@ test(
 
   await signInToStaffApp(page, deskURL, Personas.sam.email, Personas.sam.password);
   samCookie = cookieHeaderFrom(await context.cookies());
-  await page.getByText('Problems & KEDB').first().click().catch(() => undefined);
+  await clickFlutterButton(page, 'Problems & KEDB', true, 20_000);
 
   // Promote a cluster if one exists; otherwise assert the register renders empty
   // honestly (an empty state, not an error).

@@ -21,6 +21,7 @@ import {
   APP_SLUGS,
   tenantAppURL,
   signInToStaffApp,
+  clickFlutterButton,
   logStep,
   typeFlutterField,
   type Change,
@@ -89,10 +90,10 @@ test(
 
   await signInToStaffApp(page, deskURL, Personas.sam.email, Personas.sam.password);
   samCookie = cookieHeaderFrom(await context.cookies());
-  await page.getByText('Changes').first().click().catch(() => undefined);
+  await clickFlutterButton(page, 'Changes', true, 20_000);
 
   await page.getByRole('button', { name: /New change/i }).first().waitFor({ timeout: 15_000 });
-  await page.getByRole('button', { name: /New change/i }).first().click();
+  await clickFlutterButton(page, 'New change', false, 20_000);
 
   // The dialog carries Title, Implementation plan and Rollback plan. The
   // service requires a change_type and a title, and the plan fields are what
@@ -103,7 +104,7 @@ test(
   await typeFlutterField(page, 'Title', title);
   await typeFlutterField(page, 'Implementation plan', 'Drain node, apply firmware, rejoin pool');
   await typeFlutterField(page, 'Rollback plan', 'Re-image the dock from the golden build');
-  await page.getByRole('button', { name: /^Create$/ }).first().click();
+  await clickFlutterButton(page, 'Create', true, 20_000);
   await page.getByText(title).first().waitFor({ timeout: 20_000 });
 
   // Read the created change from the API to get its id and the stamped revision.

@@ -121,7 +121,7 @@ test(
     Personas.mira.email,
     Personas.mira.password,
   );
-  await page.getByText('Governance').first().click().catch(() => undefined);
+  await clickFlutterButton(page, 'Governance', true, 20_000);
   await waitForFlutterText(page, 'Governance', 20_000);
   const texts = await getFlutterTexts(page);
   // The ladder renders its rungs; Promote is the app's decision, but the
