@@ -88,7 +88,7 @@ async function paint(page: Page): Promise<void> {
           // app the run is meant to be showing.
           style.textContent = `
             #${id} {
-              position: fixed; left: 50%; bottom: 34px;
+              position: fixed; left: 50%; bottom: 39px;
               transform: translateX(-50%);
               z-index: 2147483647;
               display: flex; align-items: baseline; gap: 10px;
