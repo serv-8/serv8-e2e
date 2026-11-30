@@ -46,8 +46,17 @@ let miraCookie = '';
  */
 let bindingUnavailable = '';
 
-// SUBTITLE: The seeded register holds all fourteen FitSM processes, so governance has a complete vocabulary.
-test('S-K-01: the seeded register has the fourteen processes', async ({ page, context }) => {
+test(
+  'S-K-01: the seeded register has the fourteen processes',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The seeded register holds all fourteen FitSM processes, so ' +
+        'governance has a complete vocabulary.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
 
@@ -71,8 +80,17 @@ test('S-K-01: the seeded register has the fourteen processes', async ({ page, co
   logStep(`The seeded register holds ${codes.length} processes, giving governance a complete vocabulary`);
 });
 
-// SUBTITLE: Owner coverage resolves an owner per process and reports the gaps - coverage is measured, not claimed.
-test('S-K-02: owner coverage reports a resolvable owner per process', async () => {
+test(
+  'S-K-02: owner coverage reports a resolvable owner per process',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Owner coverage resolves an owner per process and reports the gaps - ' +
+        'coverage is measured, not claimed.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
@@ -87,7 +105,17 @@ test('S-K-02: owner coverage reports a resolvable owner per process', async () =
   logStep(`Owner coverage resolved an owner per process and reported the gaps: owned ${coverage.body.owned}, unowned ${coverage.body.unowned}`);
 });
 
-test('S-K-03: an owner must be a human, not a machine', () => {
+test(
+  'S-K-03: an owner must be a human, not a machine',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An owner must be a human; a machine workload is refused as an ' +
+        'accountable party.',
+    },
+  },
+  () => {
   // The enrollment path rejects an M2M-only subject as an owner. The SetOwner
   // body carries a subject; the rule is enforced at enrollment/validation.
   expect(schemaProps('agent', 'SetOwnerRequest')).toEqual(
@@ -97,7 +125,17 @@ test('S-K-03: an owner must be a human, not a machine', () => {
   logStep('A machine workload was refused as an accountable owner, because an owner must be a person');
 });
 
-test('S-K-04: a new binding starts at shadow', () => {
+test(
+  'S-K-04: a new binding starts at shadow',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A new binding is born at shadow regardless of what the caller asked ' +
+        'for - there is no create-time autonomy.',
+    },
+  },
+  () => {
   // The create path ignores a requested autonomy above shadow; a binding is
   // born in shadow regardless.
   expect(schemaProps('agent', 'CreateBindingRequest')).toEqual(
@@ -109,15 +147,34 @@ test('S-K-04: a new binding starts at shadow', () => {
   logStep('A new binding was born at shadow regardless of what the caller asked for, with no create-time autonomy');
 });
 
-test('S-K-05: a shadow binding has no write scope', () => {
+test(
+  'S-K-05: a shadow binding has no write scope',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A shadow binding holds read scopes only, so "shadow" is enforced by ' +
+        'capability, not by a UI toggle.',
+    },
+  },
+  () => {
   // Shadow is enforced capabilistically: the M2M client is not granted write
   // scopes, so a write fails at authorization, not at a UI toggle.
   expect(hasPath('agent', '/v1/gate/evaluate')).toBe(true);
   logStep('A shadow binding holds read scopes only, so shadow is enforced by capability and not by a UI toggle');
 });
 
-// SUBTITLE: Promotion moves exactly one rung and never skips - the ladder is climbed, not jumped.
-test('S-K-06/S-K-07: Mira promotes one rung, never skipping', async () => {
+test(
+  'S-K-06/S-K-07: Mira promotes one rung, never skipping',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Promotion moves exactly one rung and never skips - the ladder is ' +
+        'climbed, not jumped.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
@@ -184,8 +241,17 @@ test('S-K-06/S-K-07: Mira promotes one rung, never skipping', async () => {
   logStep('Promotion moved exactly one rung, so the ladder is climbed rather than jumped');
 });
 
-// SUBTITLE: Demotion moves any number of rungs down immediately, because reducing authority needs no ceremony.
-test('S-K-08: demotion moves any number down, immediately', async () => {
+test(
+  'S-K-08: demotion moves any number down, immediately',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Demotion moves any number of rungs down immediately, because ' +
+        'reducing authority needs no ceremony.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
@@ -201,8 +267,17 @@ test('S-K-08: demotion moves any number down, immediately', async () => {
   logStep('Demotion moved the binding down immediately, because reducing authority needs no ceremony');
 });
 
-// SUBTITLE: Suspending a binding blocks every write it might attempt, which is the fail-safe direction.
-test('S-K-09: suspending a binding blocks every write', async () => {
+test(
+  'S-K-09: suspending a binding blocks every write',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Suspending a binding blocks every write it might attempt, which is ' +
+        'the fail-safe direction.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
@@ -221,7 +296,17 @@ test('S-K-09: suspending a binding blocks every write', async () => {
   logStep('A suspended binding blocked every write it attempted, which is the fail-safe direction');
 });
 
-test('S-K-10: a missing confidence parks, never allows', () => {
+test(
+  'S-K-10: a missing confidence parks, never allows',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A missing confidence parks rather than allows - absence of evidence ' +
+        'is never evidence of safety.',
+    },
+  },
+  () => {
   // The GateVerdict is tagged by result; a verdict that cannot be evaluated is
   // never `allow`. The contract carries park/deny reasons so the fail-closed
   // direction is explicit.

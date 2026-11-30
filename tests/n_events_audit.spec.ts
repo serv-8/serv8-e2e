@@ -25,7 +25,17 @@ import { treeRoot } from '../fixtures/testdata.js';
 
 test.describe.configure({ mode: 'serial' });
 
-test('S-N-01: intake publishes an event a consumer can act from', () => {
+test(
+  'S-N-01: intake publishes an event a consumer can act from',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Intake publishes an event a consumer can act from, so the pipeline ' +
+        'is real rather than synchronous-only.',
+    },
+  },
+  () => {
   // The ticket service publishes `serv8:ticket:incident:created` with a payload
   // a consumer can act from (ticket_id, type, channel, requester) - no callback.
   const props = schemaProps('ticket', 'IntakeBody');
@@ -35,7 +45,17 @@ test('S-N-01: intake publishes an event a consumer can act from', () => {
   logStep('Intake published a self-contained payload, so a consumer can act without looking anything up');
 });
 
-test('S-N-02: a ticket resolution reaches the problem consumer', () => {
+test(
+  'S-N-02: a ticket resolution reaches the problem consumer',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A ticket resolution reaches the problem consumer, which is how ' +
+        'clustering learns about closed tickets.',
+    },
+  },
+  () => {
   // A resolved ticket is consumed by the problem service (it embeds closed
   // incidents for clustering). The consuming paths are the events, not a
   // private endpoint.
@@ -44,7 +64,17 @@ test('S-N-02: a ticket resolution reaches the problem consumer', () => {
   logStep('Closing the ticket fed the problem consumer through events, which is how clustering learns about closed tickets');
 });
 
-test('S-N-03: a gate decision is in the audit journal', () => {
+test(
+  'S-N-03: a gate decision is in the audit journal',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A gate decision is in the audit journal, so a park or refusal is ' +
+        'reviewable after the fact.',
+    },
+  },
+  () => {
   // Every decision lands in the audit journal; the ledger route is the read of
   // record. A run with no matching tool_call and no journal entry is a defect.
   expect(hasPath('agent', '/v1/gate/decisions')).toBe(true);
@@ -52,14 +82,34 @@ test('S-N-03: a gate decision is in the audit journal', () => {
   logStep('Gate decisions are recorded, so a park or refusal stays reviewable after the fact');
 });
 
-test('S-N-04: an agent-originated change correlates run → record', () => {
+test(
+  'S-N-04: an agent-originated change correlates run → record',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An agent-originated change correlates run -> record, so machine ' +
+        'action is traceable end to end.',
+    },
+  },
+  () => {
   // A correlation identifier joins the platform run and the domain record, so
   // an auditor reconstructs why a change happened.
   expect(hasPath('agent', '/v1/audit/correlation/{correlation_id}')).toBe(true);
   logStep('The correlation trail joins an agent run to the record it touched, so machine action is traceable end to end');
 });
 
-test('S-N-05: a run with no decision record is a defect', () => {
+test(
+  'S-N-05: a run with no decision record is a defect',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A run with no decision record is treated as a defect - an unrecorded ' +
+        'machine action is not acceptable.',
+    },
+  },
+  () => {
   // The correlation trail reports `has_decision`; a false is the flag that a
   // run did not record its decision.
   expect(schemaProps('agent', 'CorrelationTrail')).toEqual(
@@ -68,7 +118,17 @@ test('S-N-05: a run with no decision record is a defect', () => {
   logStep('A run with no decision record was flagged as a defect');
 });
 
-test('S-N-06: the event name matches the declared family', () => {
+test(
+  'S-N-06: the event name matches the declared family',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The event name matches its declared family, so a consumer ' +
+        'subscription is trustworthy.',
+    },
+  },
+  () => {
   // Event names follow `vertical:service:resource:operation`. This reads the
   // ticket contract crate's event constants and checks the shape.
   const src = readFileSync(

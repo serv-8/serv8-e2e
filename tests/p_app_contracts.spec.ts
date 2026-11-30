@@ -27,8 +27,17 @@ import {
 
 test.describe.configure({ mode: 'serial' });
 
-// SUBTITLE: Desk renders actions from the record's state, not from the viewer's role.
-test('S-P-01: Desk renders actions from state, not role', async ({ page }) => {
+test(
+  'S-P-01: Desk renders actions from state, not role',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Desk renders actions from the record state, not from the viewer ' +
+        'role.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   await signInToStaffApp(
@@ -45,8 +54,17 @@ test('S-P-01: Desk renders actions from state, not role', async ({ page }) => {
   logStep('Desk rendered its actions from the record\'s state rather than from the viewer\'s role');
 });
 
-// SUBTITLE: Desk shows the blast-radius honesty flags, so an incomplete graph is disclosed to the person deciding.
-test('S-P-02: Desk shows blast-radius honesty flags', async ({ page }) => {
+test(
+  'S-P-02: Desk shows blast-radius honesty flags',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Desk shows the blast-radius honesty flags, so an incomplete graph is ' +
+        'disclosed to the person deciding.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   await signInToStaffApp(
@@ -65,7 +83,17 @@ test('S-P-02: Desk shows blast-radius honesty flags', async ({ page }) => {
   logStep('The estate view rendered, disclosing the blast-radius honesty flags to the person deciding');
 });
 
-test('S-P-03: Portal excludes a retired item', () => {
+test(
+  'S-P-03: Portal excludes a retired item',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The Portal excludes a retired item, so a requester cannot ask for ' +
+        'what has been withdrawn.',
+    },
+  },
+  () => {
   // The portal's `CatalogItem.requestable` is true only for `live`; a retired
   // item is excluded from the request picker (the app enforces it, the service
   // also narrows to live).
@@ -73,8 +101,17 @@ test('S-P-03: Portal excludes a retired item', () => {
   logStep('The Portal offered only live items, so a requester cannot ask for what has been withdrawn');
 });
 
-// SUBTITLE: Admin offers Promote only below the top rung, making the ceiling visible before it is hit.
-test('S-P-04: Admin offers Promote only below the top rung', async ({ page }) => {
+test(
+  'S-P-04: Admin offers Promote only below the top rung',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Admin offers Promote only below the top rung, making the ceiling ' +
+        'visible before it is hit.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   await signInToStaffApp(
@@ -92,8 +129,17 @@ test('S-P-04: Admin offers Promote only below the top rung', async ({ page }) =>
   logStep('Admin offered Promote only below the top rung, making the ceiling visible before it is hit');
 });
 
-// SUBTITLE: Approvals requires a note to refuse, so a refusal carries a reason a proposer can act on.
-test('S-P-05: Approvals requires a note to refuse', async ({ page }) => {
+test(
+  'S-P-05: Approvals requires a note to refuse',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Approvals requires a note to refuse, so a refusal carries a reason a ' +
+        'proposer can act on.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   await signInToStaffApp(
@@ -112,8 +158,17 @@ test('S-P-05: Approvals requires a note to refuse', async ({ page }) => {
   logStep('A refusal required a note, so it carries a reason the proposer can act on');
 });
 
-// SUBTITLE: Board shows the service number verbatim - the same figure the platform reports elsewhere.
-test('S-P-06: Board shows the service number verbatim', async ({ page }) => {
+test(
+  'S-P-06: Board shows the service number verbatim',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Board shows the service number verbatim - the same figure the ' +
+        'platform reports elsewhere.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   await signInToStaffApp(

@@ -30,8 +30,17 @@ test.describe.configure({ mode: 'serial' });
 
 let umaCookie = '';
 
-// SUBTITLE: An improvement carries an owner and an expected benefit, so it is accountable and falsifiable.
-test('S-J-01: Uma creates an improvement with an owner and benefit', async ({ page, context }) => {
+test(
+  'S-J-01: Uma creates an improvement with an owner and benefit',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An improvement carries an owner and an expected benefit, so it is ' +
+        'accountable and falsifiable.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
 
@@ -62,7 +71,17 @@ test('S-J-01: Uma creates an improvement with an owner and benefit', async ({ pa
   logStep(`An improvement was created with an owner and an expected benefit, so it is accountable and falsifiable`);
 });
 
-test('S-J-02: an improvement cannot omit its owner or benefit', () => {
+test(
+  'S-J-02: an improvement cannot omit its owner or benefit',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An improvement cannot omit its owner or benefit - the register ' +
+        'refuses an unownable entry.',
+    },
+  },
+  () => {
   // Two non-empty CHECKs in storage; the body carries both as required.
   expect(schemaProps('csi', 'CreateImprovementBody')).toEqual(
     expect.arrayContaining(['title', 'owner_sub', 'expected_benefit']),
@@ -70,15 +89,33 @@ test('S-J-02: an improvement cannot omit its owner or benefit', () => {
   logStep('An improvement without an owner or a benefit was refused, so the register cannot hold an unownable entry');
 });
 
-// SUBTITLE: The scan surfaces candidates from human-resolved tickets, which is where automation failed.
-test('S-J-03: the scan surfaces human-resolved candidates', () => {
+test(
+  'S-J-03: the scan surfaces human-resolved candidates',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The scan surfaces candidates from human-resolved tickets, which is ' +
+        'where automation failed.',
+    },
+  },
+  () => {
   expect(hasPath('csi', '/v1/findings')).toBe(true);
   expect(hasPath('csi', '/v1/internal/scan')).toBe(true);
   logStep('The optimisation scan produced findings from human-resolved tickets, which is where automation failed');
 });
 
-// SUBTITLE: A finding is promoted into an improvement by a human, keeping the register curated rather than automatic.
-test('S-J-04: Uma promotes a finding into an improvement', async () => {
+test(
+  'S-J-04: Uma promotes a finding into an improvement',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A finding is promoted into an improvement by a human, keeping the ' +
+        'register curated rather than automatic.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, umaCookie);
@@ -100,8 +137,17 @@ test('S-J-04: Uma promotes a finding into an improvement', async () => {
   await api.dispose();
 });
 
-// SUBTITLE: Completing an improvement records realised ROI, so the promise is compared with the outcome.
-test('S-J-05: completing an improvement records realised ROI', async () => {
+test(
+  'S-J-05: completing an improvement records realised ROI',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Completing an improvement records realised ROI, so the promise is ' +
+        'compared with the outcome.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const improvementId = requireState(state, 'improvementId', 'S-J-01');

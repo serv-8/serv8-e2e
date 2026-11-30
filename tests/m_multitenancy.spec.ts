@@ -37,8 +37,17 @@ test.describe.configure({ mode: 'serial' });
 let samCookie = '';
 let stagingEnvId = '';
 
-// SUBTITLE: A second environment is created through the same provisioning path and holds none of the first's records.
-test('S-M-01/M-03: a second environment is created and isolated', async () => {
+test(
+  'S-M-01/M-03: a second environment is created and isolated',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A second environment is created through the same provisioning path ' +
+        'and holds none of the first records.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgId = requireState(state, 'orgId', 'globalSetup');
 
@@ -75,8 +84,17 @@ test('S-M-01/M-03: a second environment is created and isolated', async () => {
   logStep(`A second environment exists and holds none of the first's records`);
 });
 
-// SUBTITLE: A cross-tenant read returns zero rows - isolation is enforced in storage, not filtered in a UI.
-test('S-M-02: a cross-tenant read returns zero rows', async ({ page, context }) => {
+test(
+  'S-M-02: a cross-tenant read returns zero rows',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A cross-tenant read returns zero rows - isolation is enforced in ' +
+        'storage, not filtered in a UI.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -108,7 +126,17 @@ test('S-M-02: a cross-tenant read returns zero rows', async ({ page, context }) 
   await stagingApi.dispose();
 });
 
-test('S-M-04: agent authority does not travel between environments', () => {
+test(
+  'S-M-04: agent authority does not travel between environments',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Agent authority does not travel between environments; a binding is ' +
+        'scoped to one env.',
+    },
+  },
+  () => {
   // A binding, its autonomy, and its gate ledger are scoped to one env. The
   // contract proves the binding is per-env (no cross-env grant path).
   expect(schemaProps('agent', 'BindingView')).toEqual(
@@ -117,21 +145,51 @@ test('S-M-04: agent authority does not travel between environments', () => {
   logStep('Agent authority stayed scoped to one environment; a binding in one has no effect in another');
 });
 
-test('S-M-05: calendars are not shared by accident', () => {
+test(
+  'S-M-05: calendars are not shared by accident',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Calendars are per-environment, so "default" in one is not "default" ' +
+        'in another.',
+    },
+  },
+  () => {
   // A calendar belongs to one env; two envs hold distinct rows. The `is_default`
   // flag is per-env, so a default in prod is not a default in staging.
   expect(schemaProps('catalog', 'CalendarDoc')).toContain('is_default');
   logStep('Calendars are per-environment, so a default in one is not a default in another');
 });
 
-test('S-M-06: the cross-environment fan-out names each env per row', () => {
+test(
+  'S-M-06: the cross-environment fan-out names each env per row',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A cross-environment fan-out reports each environment per row, never ' +
+        'one merged view.',
+    },
+  },
+  () => {
   // A fan-out is several separately authorized reads reported together; every
   // row carries its env, never a merged view.
   expect(hasPath('agent', '/v1/owners/coverage/fan-out')).toBe(true);
   logStep('A cross-environment fan-out reported each environment per row rather than one merged view');
 });
 
-test('S-M-07: a token names exactly one env', async () => {
+test(
+  'S-M-07: a token names exactly one env',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A token names exactly one environment - the host decides the tenant, ' +
+        'not a query parameter.',
+    },
+  },
+  async () => {
   // The proxied client's env comes from the host it calls, not a query param -
   // which is why a single read cannot span two envs (the platform forbids it).
   const state = await loadState();

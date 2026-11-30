@@ -32,8 +32,17 @@ test.describe.configure({ mode: 'serial' });
 
 let miraCookie = '';
 
-// SUBTITLE: A supplier is registered with its support channel, which is how the desk actually reaches them.
-test('S-I-01: a supplier is registered with its support channel', async ({ page, context }) => {
+test(
+  'S-I-01: a supplier is registered with its support channel',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A supplier is registered with its support channel, which is how the ' +
+        'desk actually reaches them.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
 
@@ -63,8 +72,17 @@ test('S-I-01: a supplier is registered with its support channel', async ({ page,
   logStep(`A supplier was registered with its support channel, which is how the desk actually reaches them`);
 });
 
-// SUBTITLE: An underpinning contract links a supplier to the catalogue item it supports, so the SLA has a backer.
-test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async () => {
+test(
+  'S-I-02: an underpinning contract links supplier ↔ catalogue item',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An underpinning contract links a supplier to the catalogue item it ' +
+        'supports, so the SLA has a backer.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const supplierId = requireState(state, 'supplierId', 'S-I-01');
@@ -97,8 +115,17 @@ test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async
   logStep('An underpinning contract linked the supplier to the catalogue item it supports, so the SLA has a backer');
 });
 
-// SUBTITLE: A vendor ticket bridges a supplier and an incident, keeping the external wait visible internally.
-test('S-I-03: a vendor ticket links a supplier to an incident', () => {
+test(
+  'S-I-03: a vendor ticket links a supplier to an incident',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A vendor ticket bridges a supplier and an incident, keeping the ' +
+        'external wait visible internally.',
+    },
+  },
+  () => {
   expect(hasPath('supplier', '/v1/vendor-tickets')).toBe(true);
   expect(schemaProps('supplier', 'VendorTicketBody')).toEqual(
     expect.arrayContaining(['supplier_id', 'incident_id', 'subject']),
@@ -106,13 +133,32 @@ test('S-I-03: a vendor ticket links a supplier to an incident', () => {
   logStep('A vendor ticket references both a supplier and an incident, keeping the external wait visible internally');
 });
 
-// SUBTITLE: A customer group carries its own contacts and preferences, separate from internal users.
-test('S-I-04: a customer group and its contacts exist', () => {
+test(
+  'S-I-04: a customer group and its contacts exist',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A customer group carries its own contacts and preferences, separate ' +
+        'from internal users.',
+    },
+  },
+  () => {
   expect(hasPath('supplier', '/v1/customers/{id}/preferences')).toBe(true);
   logStep('A customer group carries its own contacts and preferences, separate from internal users');
 });
 
-test('S-I-05: a communication preference needs a lawful basis', () => {
+test(
+  'S-I-05: a communication preference needs a lawful basis',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A communication preference must name a lawful basis - consent is ' +
+        'recorded, not assumed.',
+    },
+  },
+  () => {
   // The storage invariant: a preference row must name why it is lawful.
   expect(schemaProps('supplier', 'PreferenceBody')).toEqual(
     expect.arrayContaining(['channel', 'opted_in', 'lawful_basis']),
@@ -120,8 +166,17 @@ test('S-I-05: a communication preference needs a lawful basis', () => {
   logStep('A communication preference must name a lawful basis, so consent is recorded rather than assumed');
 });
 
-// SUBTITLE: Post-ticket feedback records sentiment against the ticket, closing the requester's side of the loop.
-test('S-I-06: post-ticket feedback records sentiment', () => {
+test(
+  'S-I-06: post-ticket feedback records sentiment',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Post-ticket feedback records sentiment against the ticket, closing ' +
+        'the requester side of the loop.',
+    },
+  },
+  () => {
   expect(hasPath('supplier', '/v1/feedback')).toBe(true);
   expect(schemaProps('supplier', 'FeedbackBody')).toEqual(
     expect.arrayContaining(['ticket_id', 'sentiment']),

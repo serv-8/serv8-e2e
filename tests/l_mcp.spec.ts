@@ -25,7 +25,18 @@ import {
 
 test.describe.configure({ mode: 'serial' });
 
-test('S-L-01: the MCP listener answers /mcp and is off until enabled per env', async () => {
+test(
+  'S-L-01: the MCP listener answers /mcp and is off until enabled per env',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The MCP listener is off until enabled per environment, and when off ' +
+        'it answers 503 - a refusal a client can tell apart from a bad ' +
+        'request.',
+    },
+  },
+  async () => {
   // The endpoint exists (declared) but the contract is that it is enabled per
   // env; before enable it refuses. This asserts the route is declared and its
   // gate is an environment setting, not a global switch.
@@ -67,26 +78,66 @@ test('S-L-01: the MCP listener answers /mcp and is off until enabled per env', a
   }
 });
 
-test('S-L-02: tools/list returns the declared tool set', () => {
+test(
+  'S-L-02: tools/list returns the declared tool set',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'tools/list returns the declared tool set, so the surface is explicit ' +
+        'rather than discoverable by guessing.',
+    },
+  },
+  () => {
   // The tools route declares the tool + schema shapes the adapter serves.
   expect(hasPath('mcp', '/v1/tools')).toBe(true);
   logStep('The declared tool set is readable, so the MCP surface is explicit rather than discoverable by guessing');
 });
 
-test('S-L-03: a read tool returns real data', () => {
+test(
+  'S-L-03: a read tool returns real data',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A read tool returns real data through the owner own query - the ' +
+        'adapter never mints its own path.',
+    },
+  },
+  () => {
   // A read tool is a public query the owner already exposes; the MCP adapter
   // never mints its own data path.
   expect(schemaProps('mcp', 'OperationalStatus')).toBeTruthy();
   logStep('Read tools read through the owning service, so the adapter never mints its own data path');
 });
 
-test('S-L-04: a write tool is gated like any write', () => {
+test(
+  'S-L-04: a write tool is gated like any write',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A write tool is gated exactly like any other write, so the tool ' +
+        'surface cannot bypass governance.',
+    },
+  },
+  () => {
   // A write tool goes through the same gate as a human write, so it can park.
   expect(hasPath('mcp', '/mcp')).toBe(true);
   logStep('Write tools rode the gate exactly like any other write, so the tool surface cannot bypass governance');
 });
 
-test('S-L-05: an off-allowlist host is refused', async () => {
+test(
+  'S-L-05: an off-allowlist host is refused',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A host outside the declared allowlist is refused, which closes DNS ' +
+        'rebinding.',
+    },
+  },
+  async () => {
   // The listener answers only at declared hostnames from same-origin callers,
   // with declared credential types. An unknown host is refused before auth.
   const state = await loadState();
@@ -106,7 +157,17 @@ test('S-L-05: an off-allowlist host is refused', async () => {
   }
 });
 
-test('S-L-06: the MCP process holds no tables (stateful tools call the owner)', () => {
+test(
+  'S-L-06: the MCP process holds no tables (stateful tools call the owner)',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The MCP process holds no tables; a stateful tool calls the owning ' +
+        'service, keeping one data path.',
+    },
+  },
+  () => {
   // A stated architectural constraint: `serv8-mcp` has no schema. Its DESIGN
   // says so, and the drift harness enforces it. This asserts the declaration is
   // present rather than re-deriving the absence of tables from a browser.

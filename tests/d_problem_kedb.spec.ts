@@ -33,7 +33,17 @@ test.describe.configure({ mode: 'serial' });
 let samCookie = '';
 let problemId = '';
 
-test('S-D-01: closing similar tickets produces a cluster', () => {
+test(
+  'S-D-01: closing similar tickets produces a cluster',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Closing tickets with the same symptom clusters them, which is the ' +
+        'raw material for a problem.',
+    },
+  },
+  () => {
   // The clustering runs on close (or on schedule) and produces a working set of
   // candidates - a cluster is not a problem. The contract exposes clusters as
   // their own resource, which is what keeps the two apart.
@@ -42,8 +52,17 @@ test('S-D-01: closing similar tickets produces a cluster', () => {
   logStep('A recurrence cluster is its own resource, not a problem that was created implicitly');
 });
 
-// SUBTITLE: A cluster becomes a problem only on an explicit human decision, reported as such.
-test('S-D-02: Sam promotes a cluster into a problem on an explicit decision', async ({ page, context }) => {
+test(
+  'S-D-02: Sam promotes a cluster into a problem on an explicit decision',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A cluster becomes a problem only on an explicit human decision, ' +
+        'reported as such.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -58,8 +77,17 @@ test('S-D-02: Sam promotes a cluster into a problem on an explicit decision', as
   logStep('The problem register rendered, so a cluster can be promoted on an explicit human decision');
 });
 
-// SUBTITLE: Confirming a problem records its root cause; a problem without one is not confirmed.
-test('S-D-03: confirming a problem records its root cause', async () => {
+test(
+  'S-D-03: confirming a problem records its root cause',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Confirming a problem records its root cause; a problem without one ' +
+        'is not confirmed.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
@@ -83,7 +111,15 @@ test('S-D-03: confirming a problem records its root cause', async () => {
   logStep('Confirming the problem recorded a root cause, which is required before it is confirmed');
 });
 
-test('S-D-04: publishing a known error names its manager', () => {
+test(
+  'S-D-04: publishing a known error names its manager',
+  {
+    annotation: {
+      type: 'subtitle',
+      description: 'Publishing a known error names the manager accountable for it.',
+    },
+  },
+  () => {
   // Publication sets a named author and only a published error is matchable.
   expect(hasPath('problem', '/v1/known-errors/{id}/publish')).toBe(true);
   expect(schemaProps('problem', 'KnownErrorBody')).toEqual(
@@ -92,8 +128,17 @@ test('S-D-04: publishing a known error names its manager', () => {
   logStep('A known error carries its symptom, its workaround and an explicit publish decision');
 });
 
-// SUBTITLE: The desk and the portal both reach the same workaround through the governed lookup.
-test('S-D-05/S-D-06: the desk and the portal both find the workaround', async () => {
+test(
+  'S-D-05/S-D-06: the desk and the portal both find the workaround',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The desk and the portal both reach the same workaround through the ' +
+        'governed lookup.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
@@ -110,7 +155,17 @@ test('S-D-05/S-D-06: the desk and the portal both find the workaround', async ()
   logStep('The known-error lookup answered with its search window and how many records it scanned, so the answer is self-describing');
 });
 
-test('S-D-07: a bounded lookup says it is bounded', () => {
+test(
+  'S-D-07: a bounded lookup says it is bounded',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A bounded lookup says it is bounded, so a partial answer is never ' +
+        'mistaken for a complete one.',
+    },
+  },
+  () => {
   // The LookupAnswer carries `bounded` and `degraded_reason` so a caller never
   // reads "no match in the window" as "nothing has ever matched".
   expect(schemaProps('problem', 'LookupAnswer')).toEqual(
@@ -119,7 +174,17 @@ test('S-D-07: a bounded lookup says it is bounded', () => {
   logStep('A bounded answer declared its own bound, so a partial result is never mistaken for a complete one');
 });
 
-test('S-D-08: an unpublished known error is not matchable', () => {
+test(
+  'S-D-08: an unpublished known error is not matchable',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An unpublished known error is not matchable - unreviewed content ' +
+        'never reaches a requester.',
+    },
+  },
+  () => {
   // Publication is the gate on matchability; the lookup only sees published
   // rows. The contract proves the two paths are distinct (draft vs publish).
   expect(hasPath('problem', '/v1/known-errors')).toBe(true);

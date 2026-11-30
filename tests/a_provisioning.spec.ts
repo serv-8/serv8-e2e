@@ -32,8 +32,17 @@ import {
 
 test.describe.configure({ mode: 'serial' });
 
-// SUBTITLE: Every serv8 app is installed and visible in the store, so the suite has five real apps to drive.
-test('S-A-03b: the store lists all five serv8 apps', async () => {
+test(
+  'S-A-03b: the store lists all five serv8 apps',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Every serv8 app is installed and visible in the store, so the suite ' +
+        'has five real apps to drive.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const hostnames = requireState(state, 'appHostnames', 'globalSetup');
   expect(Object.keys(hostnames).sort()).toEqual(
@@ -42,7 +51,17 @@ test('S-A-03b: the store lists all five serv8 apps', async () => {
   logStep(`All five serv8 apps are installed, so the suite has real apps to drive: ${Object.values(hostnames).join(', ')}`);
 });
 
-test('S-A-06: every service reports healthy', async () => {
+test(
+  'S-A-06: every service reports healthy',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Each service answers its own health probe - a misrouted host would ' +
+        'answer for a different service.',
+    },
+  },
+  async () => {
   // The service health route is reached through its internal hostname. A
   // healthy service answers 200 with its own name; a misrouted one answers for
   // a different service, which this asserts against.
@@ -61,8 +80,17 @@ test('S-A-06: every service reports healthy', async () => {
   }
 });
 
-// SUBTITLE: Each app boots with a resolvable runtime context; without it the shell renders "Could not load".
-test('S-A-07: all five app instances resolve their runtime context', async () => {
+test(
+  'S-A-07: all five app instances resolve their runtime context',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Each app boots with a resolvable runtime context; without it the ' +
+        'shell renders "Could not load".',
+    },
+  },
+  async () => {
   const state = await loadState();
   const hostnames = requireState(state, 'appHostnames', 'globalSetup');
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -100,7 +128,17 @@ test('S-A-07: all five app instances resolve their runtime context', async () =>
   }
 });
 
-test('S-A-04/S-A-05: the agent migration enforces the enrollment governance asserts', async () => {
+test(
+  'S-A-04/S-A-05: the agent migration enforces the enrollment governance asserts',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The agent schema itself refuses an ownerless binding and a ' +
+        'machine-subject owner - governance in storage, not in a UI toggle.',
+    },
+  },
+  async () => {
   // The two negatives enrollment must enforce are seeded as storage invariants
   // in the agent migration: a binding cannot reference an ownerless process, and
   // no seed may sit above `shadow`. This asserts the invariants are present in

@@ -33,8 +33,17 @@ let anaCookie = '';
 let miraCookie = '';
 let caseId = '';
 
-// SUBTITLE: A security signal opens a case, which is the unit a human then investigates.
-test('S-G-01: a signal opens a security case', async ({ page, context }) => {
+test(
+  'S-G-01: a signal opens a security case',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A security signal opens a case, which is the unit a human then ' +
+        'investigates.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -60,8 +69,17 @@ test('S-G-01: a signal opens a security case', async ({ page, context }) => {
   logStep(`A security signal opened case ${caseId}, the unit a human then investigates`);
 });
 
-// SUBTITLE: Confirming a case records that a human accepted it as real, separating detection from judgement.
-test('S-G-02: Ana confirms the case', async () => {
+test(
+  'S-G-02: Ana confirms the case',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Confirming a case records that a human accepted it as real, ' +
+        'separating detection from judgement.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, anaCookie);
@@ -72,8 +90,17 @@ test('S-G-02: Ana confirms the case', async () => {
   logStep('A human confirmed the security case as real, separating detection from judgement');
 });
 
-// SUBTITLE: Containment is proposed and never applied; the proposer cannot approve her own action.
-test('S-G-03/S-G-04: Ana proposes containment; she cannot approve it', async () => {
+test(
+  'S-G-03/S-G-04: Ana proposes containment; she cannot approve it',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Containment is proposed and never applied; the proposer cannot ' +
+        'approve her own action.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, anaCookie);
@@ -117,8 +144,17 @@ test('S-G-03/S-G-04: Ana proposes containment; she cannot approve it', async () 
   await api.dispose();
 });
 
-// SUBTITLE: A second person can approve the containment, and the approval records them - not the proposer.
-test('S-G-05: a different person approves containment', async ({ page, context }) => {
+test(
+  'S-G-05: a different person approves containment',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A second person can approve the containment, and the approval ' +
+        'records them - not the proposer.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const approvalsURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.approvals);
@@ -186,14 +222,34 @@ test('S-G-05: a different person approves containment', async ({ page, context }
   await api.dispose();
 });
 
-test('S-G-06: a revoked token appears in the revocation list', () => {
+test(
+  'S-G-06: a revoked token appears in the revocation list',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A revoked token appears in the revocation register, reviewable ' +
+        'independently of the case.',
+    },
+  },
+  () => {
   // A containment of kind revoke_token lands in the revocation register, which
   // an operator reviews independently of the case.
   expect(hasPath('secops', '/v1/revocations')).toBe(true);
   logStep('A revoked token appears in a register an operator can review independently of the case');
 });
 
-test('S-G-07: a duplicate case requires its link', () => {
+test(
+  'S-G-07: a duplicate case requires its link',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Marking a case a duplicate requires naming what it duplicates, so ' +
+        'false-positive rates stay countable.',
+    },
+  },
+  () => {
   // Resolving a case as a duplicate must name the case it duplicates; a
   // duplicate verdict with no link is refused in storage.
   expect(schemaProps('secops', 'ResolveCaseBody')).toEqual(

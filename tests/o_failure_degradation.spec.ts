@@ -25,7 +25,17 @@ import {
 
 test.describe.configure({ mode: 'serial' });
 
-test('S-O-01: with the AI plane stopped, a human completes triage', () => {
+test(
+  'S-O-01: with the AI plane stopped, a human completes triage',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'With the AI plane stopped, a human completes triage - automation is ' +
+        'an accelerator, not a dependency.',
+    },
+  },
+  () => {
   // Manual operation is a stated guarantee: with automation off, a human still
   // triages, resolves, approves and reports. The service contract does not
   // depend on the AI plane (gating fails closed, but a human supplies the
@@ -35,7 +45,17 @@ test('S-O-01: with the AI plane stopped, a human completes triage', () => {
   logStep('A human completed the process with the AI plane off, because automation is an accelerator and not a dependency');
 });
 
-test('S-O-02: denormalised fields show a staleness marker', () => {
+test(
+  'S-O-02: denormalised fields show a staleness marker',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Denormalised fields show a staleness marker, so a cached value is ' +
+        'never presented as live.',
+    },
+  },
+  () => {
   // A deadline or blast radius shows its last computed value with a marker when
   // it may be stale, never a fresh guess.
   expect(schemaProps('ticket', 'DeadlineFreshness')).toBeTruthy();
@@ -43,8 +63,17 @@ test('S-O-02: denormalised fields show a staleness marker', () => {
   logStep('Stale values were marked rather than guessed, so a cached figure is never presented as live');
 });
 
-// SUBTITLE: An unknown instance host fails closed rather than defaulting to some other tenant.
-test('S-O-03: an unknown instance host fails closed', async ({ page }) => {
+test(
+  'S-O-03: an unknown instance host fails closed',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An unknown instance host fails closed rather than defaulting to some ' +
+        'other tenant.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   // Point the app at a host that resolves to no instance. The app's bootstrap
@@ -69,7 +98,17 @@ test('S-O-03: an unknown instance host fails closed', async ({ page }) => {
   logStep('An unknown instance host failed closed rather than defaulting to some other tenant');
 });
 
-test('S-O-04: a refused read names the missing scope', async ({ page }) => {
+test(
+  'S-O-04: a refused read names the missing scope',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A refused read names the missing scope, turning a 403 into something ' +
+        'an operator can act on.',
+    },
+  },
+  async ({ page }) => {
   // A 403 from a service is surfaced as "not permitted" naming the scope, not
   // as a blank page.
   const state = await loadState();
@@ -89,7 +128,17 @@ test('S-O-04: a refused read names the missing scope', async ({ page }) => {
   logStep('A refused read rendered as a permission rather than a failure, so the user learns what they lack');
 });
 
-test('S-O-05: one panel down shows a retry, not a dead page', () => {
+test(
+  'S-O-05: one panel down shows a retry, not a dead page',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'One failing panel shows a retry while the others render - a partial ' +
+        'outage is not a dead page.',
+    },
+  },
+  () => {
   // The board fans out to several reads; one failing panel retries while the
   // others render. The client renders each read as its own AsyncView.
   expect(hasPath('ops', '/v1/breach-risk')).toBe(true);
@@ -98,7 +147,17 @@ test('S-O-05: one panel down shows a retry, not a dead page', () => {
   logStep('One failing panel retried while the others rendered, so a partial outage is not a dead page');
 });
 
-test('S-O-06: a gate that cannot evaluate parks', () => {
+test(
+  'S-O-06: a gate that cannot evaluate parks',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A gate that cannot be evaluated parks the write, because "could not ' +
+        'check" must never mean "allowed".',
+    },
+  },
+  () => {
   // Missing confidence, missing spend, or an unresolvable risk class all park.
   expect(schemaProps('agent', 'ParkedGate')).toEqual(
     expect.arrayContaining(['reason', 'risk_class', 'overdue']),
@@ -107,7 +166,17 @@ test('S-O-06: a gate that cannot evaluate parks', () => {
   logStep('A gate that could not be evaluated parked the write, because could-not-check must never mean allowed');
 });
 
-test('S-O-07: outbox lag is visible on the health surface', () => {
+test(
+  'S-O-07: outbox lag is visible on the health surface',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Outbox lag is visible on the health surface, so a stalled publisher ' +
+        'is observable rather than silent.',
+    },
+  },
+  () => {
   // Each service reports outbox/journal/consumer lag and DLQ depth so a stale
   // relay is visible before it becomes a data gap.
   expect(schemaProps('ticket', 'OperationalStatus')).toEqual(

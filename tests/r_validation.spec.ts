@@ -13,7 +13,17 @@ import { test, expect, hasPath, schemaProps, logStep } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
-test('S-R-01: a validation rule is declared for a resource kind', () => {
+test(
+  'S-R-01: a validation rule is declared for a resource kind',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A validation rule is declared per resource kind, so constraints live ' +
+        'with the shape they constrain.',
+    },
+  },
+  () => {
   // The workflow is declarative: resource type, criteria, field effects.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
   expect(schemaProps('ticket', 'RuleView')).toEqual(
@@ -22,7 +32,17 @@ test('S-R-01: a validation rule is declared for a resource kind', () => {
   logStep('A validation rule round-trips as data, so constraints live with the shape they constrain');
 });
 
-test('S-R-02: the projection shows the field effect', () => {
+test(
+  'S-R-02: the projection shows the field effect',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The projection shows the field effect, so a client can render the ' +
+        'rule without re-deriving it.',
+    },
+  },
+  () => {
   // The projection endpoint returns the field effects for a partial record,
   // with no side effect.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}/project')).toBe(true);
@@ -30,14 +50,34 @@ test('S-R-02: the projection shows the field effect', () => {
   logStep('The projection shows each field\'s effect, so a client can render the rule without re-deriving it');
 });
 
-test('S-R-03: a submission that skips validation is still constrained', () => {
+test(
+  'S-R-03: a submission that skips validation is still constrained',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A submission that skips the form is still constrained - validation ' +
+        'is enforced server-side.',
+    },
+  },
+  () => {
   // The write path re-evaluates the rules; a caller that never called project
   // is still refused on an invalid field.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
   logStep('A submission re-evaluated the rules server-side, so skipping the form is not skipping validation');
 });
 
-test('S-R-04: the same rule applies to an agent tool call', () => {
+test(
+  'S-R-04: the same rule applies to an agent tool call',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The same rule applies to an agent tool call, so automation meets the ' +
+        'identical constraint.',
+    },
+  },
+  () => {
   // The validation plane is shared by human forms and agent tool calls, so the
   // same criterion refuses both identically. This is the point of a shared
   // plane, not a per-caller copy.
@@ -45,7 +85,17 @@ test('S-R-04: the same rule applies to an agent tool call', () => {
   logStep('One rule governs both a human write and an agent tool call, so automation faces the identical constraint');
 });
 
-test('S-R-05: an invalid criterion is refused at declaration', () => {
+test(
+  'S-R-05: an invalid criterion is refused at declaration',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An invalid criterion is refused at declaration, so a broken rule ' +
+        'cannot be stored and later trusted.',
+    },
+  },
+  () => {
   // A criterion names a field and the value it must EQUAL. The definition plane
   // deliberately supports only equality: a richer operator vocabulary would
   // need its own evaluator on both the human and the agent side, and a

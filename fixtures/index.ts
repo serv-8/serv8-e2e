@@ -26,5 +26,4 @@ export * from './types.js';
 // `test` + `expect` with the live on-page observer (fixtures/observer.ts).
 // Specs import these instead of Playwright's, so a headed run narrates itself.
 export { test, expect } from './observer.js';
-export { SUBTITLES, subtitleFor, scenarioIdOf } from './subtitles.js';
 export { ProxiedApi, cookieHeaderFrom, type ApiResult } from './apiclient.js';

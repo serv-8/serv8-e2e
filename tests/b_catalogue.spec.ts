@@ -38,8 +38,17 @@ import {
 
 test.describe.configure({ mode: 'serial' });
 
-// SUBTITLE: A catalogue item moves draft -> live through the definition plane, and only a live item is requestable.
-test('S-B-01/S-B-02: Mira creates a catalogue item and makes it live', async ({ page }) => {
+test(
+  'S-B-01/S-B-02: Mira creates a catalogue item and makes it live',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A catalogue item moves draft -> live through the definition plane, ' +
+        'and only a live item is requestable.',
+    },
+  },
+  async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const appURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.admin);
@@ -116,7 +125,17 @@ test('S-B-01/S-B-02: Mira creates a catalogue item and makes it live', async ({ 
   });
 });
 
-test('S-B-03/S-B-04: the target plane is per metric/priority and replaced wholesale', () => {
+test(
+  'S-B-03/S-B-04: the target plane is per metric/priority and replaced wholesale',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A commitment target is a plane keyed by metric x priority and ' +
+        'replaced wholesale - never patched pairwise.',
+    },
+  },
+  () => {
   // A service-level target lives on the timing plane (metric × type × priority),
   // written with a single PUT that replaces the whole set - never a per-cell
   // patch (a partial write is a contract with a hole).
@@ -134,16 +153,34 @@ test('S-B-03/S-B-04: the target plane is per metric/priority and replaced wholes
   logStep('A commitment target is replaced wholesale across metric, request type and priority, never patched pair by pair');
 });
 
-// SUBTITLE: The same metric at two priorities carries two different targets, proving it is a plane and not one pair.
-test('S-B-05: a target varies by priority (the plane, not a single pair)', () => {
+test(
+  'S-B-05: a target varies by priority (the plane, not a single pair)',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The same metric at two priorities carries two different targets, ' +
+        'proving it is a plane and not one pair.',
+    },
+  },
+  () => {
   const props = schemaProps('catalog', 'TargetDoc');
   expect(props).toContain('priority');
   expect(props).toContain('metric');
   logStep('A target document is keyed by priority and metric, which is what makes it a plane rather than one value');
 });
 
-// SUBTITLE: A calendar stores weekday segments, holidays and a timezone, which is what makes a clock computable.
-test('S-B-06: a calendar carries weekday segments and holidays', () => {
+test(
+  'S-B-06: a calendar carries weekday segments and holidays',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A calendar stores weekday segments, holidays and a timezone, which ' +
+        'is what makes a clock computable.',
+    },
+  },
+  () => {
   const props = schemaProps('catalog', 'CalendarDoc');
   expect(props).toEqual(
     expect.arrayContaining(['segments', 'holidays', 'timezone', 'is_default']),
@@ -155,8 +192,17 @@ test('S-B-06: a calendar carries weekday segments and holidays', () => {
   logStep('A calendar carries weekday segments, holidays and a timezone, so a clock can actually be computed from it');
 });
 
-// SUBTITLE: Retirement is refused while references exist, and a retired item disappears from what a requester may ask for.
-test('S-B-07/S-B-08: retirement is guarded, and a retired item is not requestable', () => {
+test(
+  'S-B-07/S-B-08: retirement is guarded, and a retired item is not requestable',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Retirement is refused while references exist, and a retired item ' +
+        'disappears from what a requester may ask for.',
+    },
+  },
+  () => {
   expect(hasPath('catalog', '/v1/items/{id}/retire')).toBe(true);
   // The refusal names the blocking reference, so an operator can act on it.
   expect(schemaProps('catalog', 'RetirementBlocker')).toEqual(

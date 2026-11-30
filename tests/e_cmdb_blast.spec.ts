@@ -35,8 +35,17 @@ test.describe.configure({ mode: 'serial' });
 let patCookie = '';
 const ciIds: string[] = [];
 
-// SUBTITLE: A configuration item can be registered for every declared class, giving the estate a typed inventory.
-test('S-E-01: Pat registers a CI of each declared class', async ({ page, context }) => {
+test(
+  'S-E-01: Pat registers a CI of each declared class',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A configuration item can be registered for every declared class, ' +
+        'giving the estate a typed inventory.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -69,7 +78,17 @@ test('S-E-01: Pat registers a CI of each declared class', async ({ page, context
   logStep(`Registered ${ciIds.length} configuration items across every declared class, giving the estate a typed inventory`);
 });
 
-test('S-E-02: typed edges link CIs with an end discriminator', () => {
+test(
+  'S-E-02: typed edges link CIs with an end discriminator',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Edges carry an end discriminator, so a dependency and a reverse ' +
+        'dependency are distinguishable.',
+    },
+  },
+  () => {
   // A dependency edge carries a kind and an end discriminator, which is what
   // makes a breakout (a split) representable rather than invisible.
   expect(schemaProps('cmdb', 'CreateEdgeBody')).toEqual(
@@ -79,8 +98,17 @@ test('S-E-02: typed edges link CIs with an end discriminator', () => {
   logStep('Edges are typed with a pass-through flag, so a dependency and its reverse are told apart');
 });
 
-// SUBTITLE: Blast radius reports both is_complete and is_split - the honest-shape flags, not just a node list.
-test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () => {
+test(
+  'S-E-03/S-E-04: blast radius reports is_complete and is_split',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Blast radius reports both is_complete and is_split - the ' +
+        'honest-shape flags, not just a node list.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   // `ciIds` is this file's own in-process record from S-E-01 (the state file may
@@ -118,7 +146,17 @@ test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () =>
   logStep(`Blast radius from ${root} returned ${r.affected.length} affected items with completeness=${r.is_complete}, reporting its own honesty flags`);
 });
 
-test('S-E-05: a stale radius is flagged with both revisions', () => {
+test(
+  'S-E-05: a stale radius is flagged with both revisions',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A radius computed against an old graph shows both revisions, so ' +
+        'staleness is visible rather than implied.',
+    },
+  },
+  () => {
   // `stale` compares the revision the radius was computed at against the
   // current CMDB revision; both are on the result so a reviewer sees why.
   expect(schemaProps('cmdb', 'BlastRadius')).toEqual(
@@ -127,14 +165,34 @@ test('S-E-05: a stale radius is flagged with both revisions', () => {
   logStep('A stale radius names both the assessed and the current revision, so staleness is visible rather than implied');
 });
 
-test('S-E-06: a deep graph is bounded and reports truncated', () => {
+test(
+  'S-E-06: a deep graph is bounded and reports truncated',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A deep traversal is bounded and reports truncated, never silently ' +
+        'returning a partial graph as whole.',
+    },
+  },
+  () => {
   // The depth cap is the bound; `truncated` says the answer hit it.
   expect(schemaProps('cmdb', 'BlastRadius')).toContain('truncated');
   expect(schemaProps('cmdb', 'BlastRadius')).toContain('max_depth');
   logStep('A deep traversal said it truncated, rather than returning a partial graph as if it were whole');
 });
 
-test('S-E-07: discovery flags an unauthorised asset', () => {
+test(
+  'S-E-07: discovery flags an unauthorised asset',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Discovery flags an asset nobody authorised, which is the point of ' +
+        'reconciling against the source of truth.',
+    },
+  },
+  () => {
   // Discovery ingests observations and compares them to the register; a CI with
   // no recorded counterpart is an unauthorised asset (a drift finding).
   expect(hasPath('cmdb', '/v1/discovery/runs')).toBe(true);
@@ -143,8 +201,17 @@ test('S-E-07: discovery flags an unauthorised asset', () => {
   logStep('Discovery feeds drift in one path, so an unauthorised asset surfaces where a human reconciles it');
 });
 
-// SUBTITLE: A drift finding is reconciled by a human and the decision is recorded, not auto-applied.
-test('S-E-08: Pat reconciles a drift finding', async () => {
+test(
+  'S-E-08: Pat reconciles a drift finding',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A drift finding is reconciled by a human and the decision is ' +
+        'recorded, not auto-applied.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, patCookie);

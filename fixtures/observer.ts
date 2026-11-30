@@ -6,28 +6,43 @@
 // fixtures/observer.ts - the LIVE story of a run, on screen.
 //
 // A headed run is otherwise opaque: the browser shows a Flutter canvas that
-// says nothing about WHICH scenario is executing or what the suite is proving
-// at that moment. This paints that on top of whatever page is open:
+// says nothing about WHICH scenario is executing or what the suite is proving.
+// This paints that over whatever page is open:
 //
-//   ┌──────────────────────────────────────────────────────────────┐
-//   │ 12   S-C-01   Eli raises an incident in the Portal           │
-//   │ A registered requester raises an incident through the        │
-//   │ Portal, and it lands on the desk's queue.                    │
-//   │ ── [C] triage parks the write, awaiting an approver          │
-//   └──────────────────────────────────────────────────────────────┘
+//   ┌──────────────────────────────────────────────────────────────────────┐
+//   │ 12 · S-C-01   Eli raises an incident in the Portal                   │
+//   │ A registered requester raises an incident through the Portal, and   │
+//   │ it lands on the desk's queue.                                        │
+//   │ ▸ [C] the desk triaged the ticket and all three clocks render        │
+//   └──────────────────────────────────────────────────────────────────────┘
 //
-// The header is the scenario (its subtitle comes from fixtures/subtitles.ts,
-// the same map that heads each spec), and the bottom line is the newest
-// `logStep` - so the caption narrates in the suite's own words, live.
+// The big middle lines are the test's OWN
+// `annotation: { type: 'subtitle', description: … }` - the same sentence a
+// reader sees scanning the spec - and they STAY for the whole scenario. The
+// bottom line is the newest `logStep`, narrating live.
+//
+// Two failure modes an earlier version had, and this one avoids:
+//   * the card was painted only on Playwright's default `page` fixture, so a
+//     spec that opened its own pages showed nothing - now every context and
+//     page the browser creates is observed;
+//   * the step line REPLACED the subtitle, so the reason for the scenario
+//     flashed for a second and vanished - now the subtitle is pinned and the
+//     step sits beneath it.
 //
 // The overlay is inert DOM (`pointer-events: none`) appended to
 // `documentElement`, re-injected after every navigation because a page load
 // replaces the document. Headless runs skip all of it.
 
-import { test as base, expect } from '@playwright/test';
-import type { Page, TestInfo } from '@playwright/test';
-import { subtitleFor, scenarioIdOf } from './subtitles.js';
-import { logStep, setCaptionSink } from './log.js';
+import {
+  test as base,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+
+import { setCaptionSink, logStep } from './log.js';
 
 /** The overlay element id. */
 const CARD_ID = 's8-e2e-observer';
@@ -42,19 +57,20 @@ function overlayEnabled(): boolean {
   return process.env.PLAYWRIGHT_HEADED === 'true';
 }
 
-/** Per-page card state, so a step can update the caption without a round-trip. */
-interface CardState {
-  seq: number;
-  id: string;
-  title: string;
-  story: string;
-  step: string;
-  /**
-   * Whether the current step is SCENARIO narration (true) or plumbing (false).
-   * Once a story line is showing, machinery must not overwrite it.
-   */
-  hasStory: boolean;
-  verdict: 'running' | 'passed' | 'failed';
+/** The subtitle annotation declared on a test, if any. */
+function subtitleOf(testInfo: TestInfo): string | undefined {
+  return (
+    testInfo.annotations
+      .filter((a) => a.type === 'subtitle')
+      .map((a) => a.description ?? '')
+      .join(' ')
+      .trim() || undefined
+  );
+}
+
+/** The scenario id of a test title: the text before its leading colon. */
+function scenarioIdOf(title: string): string {
+  return title.split(':')[0]?.trim() ?? title;
 }
 
 /**
@@ -62,8 +78,9 @@ interface CardState {
  *
  * The fixtures log transport detail (`[harness] clicked: Sign In`,
  * `[state] using orgDomain`, `[cli] signed in as …`, `[api] carrying N
- * cookie(s)`). That is useful in the terminal trail and noise in a subtitle:
- * the viewer wants the plot, not the gears.
+ * cookie(s)`). That is useful in the terminal trail and noise on the card:
+ * the viewer wants the plot, not the gears. These never displace scenario
+ * narration; they only show while no real step has narrated yet.
  */
 const PLUMBING = /^\[(harness|state|cli|api)\]/;
 
@@ -71,48 +88,72 @@ function isPlumbing(message: string): boolean {
   return PLUMBING.test(message.trim());
 }
 
-const cards = new WeakMap<Page, CardState>();
+/** One scenario's card state - shared by every page that test drives. */
+interface CardState {
+  seq: number;
+  id: string;
+  title: string;
+  /** The subtitle annotation; the durable middle of the card. */
+  story: string;
+  step: string;
+  hasStory: boolean;
+  verdict: 'running' | 'passed' | 'failed';
+}
+
+/**
+ * The current scenario's card state.
+ *
+ * The suite runs with `workers: 1`, so a single module-level state is right:
+ * only one scenario narrates at a time, and every page opened during it - on
+ * ANY context - shows the same story.
+ */
+let current: CardState | null = null;
+
+/** Pages already wired for narration. */
+const narrated = new WeakSet<Page>();
+
+/** Pages currently wired, so a new step can repaint them without a navigation. */
+const livePages = new Set<Page>();
 
 /** Paint (or repaint) the card into the page's current document. */
 async function paint(page: Page): Promise<void> {
-  const state = cards.get(page);
-  if (!state) return;
+  if (!current) return;
+  const state = current;
   await page
     .evaluate(
       ({ id, state }) => {
         if (!document.getElementById(`${id}-style`)) {
           const style = document.createElement('style');
           style.id = `${id}-style`;
-          // A MOVIE subtitle, not a panel: one line, bottom-centre, sized to
-          // its text. A fixed-width box left large empty areas and covered the
-          // app the run is meant to be showing.
           style.textContent = `
             #${id} {
               position: fixed; left: 50%; bottom: 39px;
               transform: translateX(-50%);
               z-index: 2147483647;
-              display: flex; align-items: baseline; gap: 10px;
               width: max-content;
               max-width: min(76ch, 88vw);
               padding: 6px 14px;
               border-radius: 6px;
-              font: 500 17px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-              color: #ffffff;
               background: rgba(0, 0, 0, 0.62);
-              text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.8);
+              color: #ffffff;
+              font: 500 17px/1.35 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+              text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
               pointer-events: none; user-select: none;
             }
             #${id} [data-role="id"] {
-              flex: none;
-              font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-              letter-spacing: 0.04em;
-              color: #ffd479;
+              display: block;
+              margin-bottom: 1px;
+              font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+              letter-spacing: 0.06em;
               text-transform: uppercase;
-              opacity: 0.9;
+              color: #ffd479;
             }
-            #${id} [data-role="line"] { font-weight: 500; }
             #${id}[data-verdict="passed"] [data-role="id"] { color: #6ee7a0; }
             #${id}[data-verdict="failed"] [data-role="id"] { color: #ff8080; }
+            #${id} [data-role="line"] {
+              display: block;
+              white-space: pre-wrap;
+            }
           `;
           document.documentElement.appendChild(style);
         }
@@ -120,15 +161,14 @@ async function paint(page: Page): Promise<void> {
         const bar = document.createElement('div');
         bar.id = id;
         bar.setAttribute('data-verdict', state.verdict);
-        bar.innerHTML = `<span data-role="id"></span><span data-role="line"></span>`;
-        // textContent, never innerHTML: a title can contain markup characters.
+        bar.innerHTML =
+          `<span data-role="id"></span><span data-role="line"></span>`;
+        // textContent for every text slot: a title can contain markup characters.
         const set = (role: string, text: string): void => {
           const el = bar.querySelector(`[data-role="${role}"]`);
           if (el) el.textContent = text;
         };
-        set('id', state.id);
-        // The live step is the subtitle; before the first step, the scenario's
-        // own property line introduces it.
+        set('id', `${state.seq} · ${state.id}`);
         set('line', state.hasStory ? state.step : state.story);
         document.documentElement.appendChild(bar);
       },
@@ -137,11 +177,13 @@ async function paint(page: Page): Promise<void> {
     .catch(() => undefined);
 }
 
-/** Update only the step line - the hot path, called on every `logStep`. */
+/**
+ * Update only the step element - the hot path, called on every `logStep`.
+ *
+ * One `document.querySelector` plus one `textContent` write, so live
+ * narration costs nothing measurable even on a fast step.
+ */
 async function paintStep(page: Page, step: string): Promise<void> {
-  const state = cards.get(page);
-  if (!state) return;
-  state.step = step;
   await page
     .evaluate(
       ({ id, step }) => {
@@ -154,62 +196,134 @@ async function paintStep(page: Page, step: string): Promise<void> {
 }
 
 /**
+ * Record a new step for the caption.
+ *
+ * Only the step element changes on the card: the subtitle lines above it are
+ * the reason the scenario exists and must not flicker with machinery text.
+ */
+function recordStep(message: string): void {
+  if (!current) return;
+  if (isPlumbing(message) && current.hasStory) return;
+  if (!isPlumbing(message)) current.hasStory = true;
+  current.step = message;
+  // Repaint now rather than waiting for the next navigation: a scenario's
+  // whole point is that the viewer sees each step as it happens.
+  for (const page of livePages) {
+    if (page.isClosed()) {
+      livePages.delete(page);
+      continue;
+    }
+    void paintStep(page, message);
+  }
+}
+
+/**
+ * Wire one page for narration: paint now + repaint after every navigation,
+ * because a page load replaces the document (and the card with it).
+ * Idempotent per page.
+ */
+function observePage(page: Page): void {
+  if (narrated.has(page)) return;
+  narrated.add(page);
+  livePages.add(page);
+  const repaint = (): void => {
+    if (!overlayEnabled()) return;
+    void paint(page);
+  };
+  page.on('load', repaint);
+  page.on('domcontentloaded', repaint);
+  page.on('close', () => livePages.delete(page));
+  if (!page.isClosed()) repaint();
+}
+
+/** Contexts already wired to narrate their pages. */
+const wiredContexts = new WeakSet<BrowserContext>();
+
+function observeContext(context: BrowserContext): void {
+  if (wiredContexts.has(context)) return;
+  wiredContexts.add(context);
+  for (const p of context.pages()) observePage(p);
+  // Pages are created DURING the test body (specs sign in and navigate); the
+  // `page` event catches those.
+  context.on('page', (p) => observePage(p));
+}
+
+/**
+ * Wire the worker's browser so every context the suite creates is observed -
+ * including any context a spec opens directly. Playwright's Browser emits no
+ * `context` event, so wrap `newContext` on the instance: contained to the
+ * worker process and only done when the overlay is enabled.
+ */
+function observeBrowser(browser: Browser): void {
+  const marked = browser as Browser & { __s8ObserverWired?: boolean };
+  if (marked.__s8ObserverWired) return;
+  marked.__s8ObserverWired = true;
+  for (const context of browser.contexts()) observeContext(context);
+  const original = browser.newContext.bind(browser);
+  (browser as unknown as { newContext: typeof browser.newContext }).newContext =
+    async (...args: Parameters<typeof browser.newContext>) => {
+      const context = await original(...args);
+      observeContext(context);
+      return context;
+    };
+}
+
+/**
  * The suite's `test` - Playwright's, plus the live on-page narration.
  *
  * Drop-in: importing `test` from `../fixtures` gives every spec the same API
- * it had from `@playwright/test`, with no per-test changes.
+ * it had from `@playwright/test`, with no per-test changes. A spec supplies its
+ * subtitle through the standard annotation:
+ *
+ *   test('S-C-01: …',
+ *     { annotation: { type: 'subtitle', description: '…property it defends…' } },
+ *     async ({ page }) => { … });
+ *
+ * The same map also feeds each spec's header comment, so the sentence a reader
+ * sees in the file is the sentence the browser shows.
  */
 export const test = base.extend<{ observer: void }>({
   observer: [
-    async ({ page }, use, testInfo: TestInfo) => {
+    async ({ browser }, use, testInfo: TestInfo) => {
       if (!overlayEnabled()) {
         await use();
         return;
       }
 
       const title = testInfo.title;
-      const id = scenarioIdOf(title);
-      cards.set(page, {
+      current = {
         seq: ++scenarioSeq,
-        id,
+        id: scenarioIdOf(title),
         title,
-        story: subtitleFor(title),
+        story: subtitleOf(testInfo) ?? title,
         step: 'starting…',
         hasStory: false,
         verdict: 'running',
-      });
+      };
 
-      // Repaint after every navigation: a page load replaces the document and
-      // therefore discards the overlay.
-      page.on('load', () => void paint(page));
-      page.on('domcontentloaded', () => void paint(page));
+      // Narrate every page this test opens, however it is born.
+      observeBrowser(browser);
 
-      // Route every subsequent `logStep` into the caption.
-      //
-      // The caption narrates the SCENARIO, so a plumbing line must never
-      // overwrite a story line: `[harness] clicked: Sign In` or
-      // `[state] using orgDomain` is machinery the viewer does not need, and
-      // letting it repaint the bar made the subtitle flicker between the plot
-      // and the gears. Plumbing shows only while no story line exists yet.
-      setCaptionSink((message) => {
-        const state = cards.get(page);
-        if (!state) return;
-        if (isPlumbing(message) && state.hasStory) return;
-        state.hasStory = !isPlumbing(message);
-        void paintStep(page, message);
-      });
+      // Route every subsequent `logStep` into the caption's step line.
+      // Plumbing never displaces a real step (see PLUMBING).
+      setCaptionSink((message) => recordStep(message));
 
-      await paint(page);
       await use();
 
-      const state = cards.get(page);
+      const state = current;
+      current = null;
       if (state) {
         const passed = testInfo.status === testInfo.expectedStatus;
         state.verdict = passed ? 'passed' : 'failed';
-        state.step = passed ? 'done' : 'see the failure output';
-        await paint(page);
+        state.step = passed ? 'done · next scenario' : 'FAILED · see the terminal';
+        setCaptionSink(null);
+        // Stamp the verdict on every still-open page this test drove.
+        for (const context of browser.contexts()) {
+          for (const page of context.pages()) {
+            if (!page.isClosed()) void paint(page);
+          }
+        }
       }
-      setCaptionSink(null);
     },
     { auto: true },
   ],

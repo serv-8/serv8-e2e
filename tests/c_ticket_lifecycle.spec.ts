@@ -41,8 +41,17 @@ let eliCookie = '';
 let samCookie = '';
 let incidentId = '';
 
-// SUBTITLE: A registered requester raises an incident through the Portal, and it lands on the desk's queue.
-test("S-C-01: Eli raises an incident in the Portal", async ({ page, context }) => {
+test(
+  "S-C-01: Eli raises an incident in the Portal",
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A registered requester raises an incident through the Portal, and it ' +
+        'lands on the desk queue.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const portalURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.portal);
@@ -77,8 +86,17 @@ test("S-C-01: Eli raises an incident in the Portal", async ({ page, context }) =
   logStep('A registered requester raised an incident through the Portal, and it is now on the desk queue');
 });
 
-// SUBTITLE: A resubmitted intake does not open a second ticket - the idempotency key is the contract.
-test('S-C-02: intake is idempotent - a resubmit does not open a second ticket', async () => {
+test(
+  'S-C-02: intake is idempotent - a resubmit does not open a second ticket',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A resubmitted intake does not open a second ticket - the idempotency ' +
+        'key is the contract.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.portal, eliCookie);
@@ -101,8 +119,17 @@ test('S-C-02: intake is idempotent - a resubmit does not open a second ticket', 
   logStep('Intake is idempotent per channel and external id, so a resubmission cannot open a second ticket');
 });
 
-// SUBTITLE: Triage moves the ticket forward and the record carries all three clocks (TTO, TTU, TTR).
-test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ page, context }) => {
+test(
+  'S-C-03/S-C-05: Sam triages in Desk; the three clocks render',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Triage moves the ticket forward and the record carries all three ' +
+        'clocks (TTO, TTU, TTR).',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -191,7 +218,17 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   logStep('The desk triaged the ticket and all three clocks render on the record');
 });
 
-test('S-C-04: triage records the matching selection rule', async () => {
+test(
+  'S-C-04: triage records the matching selection rule',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Triage stamps which selection rule chose the commitment, so the ' +
+        'choice is auditable later.',
+    },
+  },
+  async () => {
   // The commitment is resolved by the catalogue's resolver (not the item alone)
   // and the matched rule is stamped on the ticket so the choice is auditable.
   const state = await loadState();
@@ -213,8 +250,17 @@ test('S-C-04: triage records the matching selection rule', async () => {
   logStep(`Triage stamped which selection rule chose the commitment on ${incidentId}, so the choice is auditable later`);
 });
 
-// SUBTITLE: Waiting on the customer pauses the clock, and the paused interval is folded out of elapsed time.
-test('S-C-06/S-C-07: waiting on the customer pauses the clock and folds the interval', async () => {
+test(
+  'S-C-06/S-C-07: waiting on the customer pauses the clock and folds the interval',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Waiting on the customer pauses the clock, and the paused interval is ' +
+        'folded out of elapsed time.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
@@ -244,7 +290,17 @@ test('S-C-06/S-C-07: waiting on the customer pauses the clock and folds the inte
   logStep('The clock paused while the ticket waited on the customer and resumed with the paused interval excluded');
 });
 
-test('S-C-08: a breach is shown when a promise is missed', () => {
+test(
+  'S-C-08: a breach is shown when a promise is missed',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A missed promise shows as a breach - the breach flag is the union of ' +
+        'the three passed flags.',
+    },
+  },
+  () => {
   // The breach flag is any of the three passed flags. The ticket model exposes
   // exactly those three, so the desk can render one badge from them.
   const props = schemaProps('ticket', 'TicketView');
@@ -254,8 +310,17 @@ test('S-C-08: a breach is shown when a promise is missed', () => {
   logStep('A missed promise shows as a breach, derived from the three passed-clock flags rather than asserted separately');
 });
 
-// SUBTITLE: A gated resolve never silently applies: it parks for approval or is refused, and the record stays put until a verdict exists.
-test('S-C-09/S-C-10: a gated resolve parks (202), then approving it applies', async () => {
+test(
+  'S-C-09/S-C-10: a gated resolve parks (202), then approving it applies',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A gated resolve never silently applies: it parks for approval or is ' +
+        'refused, and the record stays put until a verdict exists.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.desk, samCookie);
@@ -294,7 +359,17 @@ test('S-C-09/S-C-10: a gated resolve parks (202), then approving it applies', as
   await api.dispose();
 });
 
-test('S-C-11: an illegal transition is refused (resolve before close, code required)', () => {
+test(
+  'S-C-11: an illegal transition is refused (resolve before close, code required)',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'The state machine is closed - a resolve before close, or one without ' +
+        'a code, is refused.',
+    },
+  },
+  () => {
   // The state machine is closed: only listed edges move. This reads the shipped
   // schema to confirm a resolve carries a code and the transition body is
   // explicit (no implicit coercion).
@@ -307,8 +382,17 @@ test('S-C-11: an illegal transition is refused (resolve before close, code requi
   logStep('The state machine is closed: a resolve must carry a code and a transition must name its target');
 });
 
-// SUBTITLE: A requester sees their own thread; an internal note never leaks to the customer.
-test('S-C-12: Eli replies on the thread; internal notes stay hidden', async () => {
+test(
+  'S-C-12: Eli replies on the thread; internal notes stay hidden',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A requester sees their own thread; an internal note never leaks to ' +
+        'the customer.',
+    },
+  },
+  async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const eli = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.portal, eliCookie);

@@ -33,7 +33,17 @@ test.describe.configure({ mode: 'serial' });
 let samCookie = '';
 let changeId = '';
 
-test('S-F-01: a standard-plus-low-risk change auto-approves', () => {
+test(
+  'S-F-01: a standard-plus-low-risk change auto-approves',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A standard change at low risk auto-approves - the classification, ' +
+        'not a person, decides.',
+    },
+  },
+  () => {
   // The auto-approval predicate is a conjunction in one place (`serv8-change`),
   // and the decider is recorded as `agent_auto` so an automatic approval is
   // auditable separately from a human one.
@@ -44,7 +54,17 @@ test('S-F-01: a standard-plus-low-risk change auto-approves', () => {
   logStep('Auto-approval is a narrow predicate that is recorded, not a broad shortcut around the board');
 });
 
-test('S-F-02: a normal change needs CAB', () => {
+test(
+  'S-F-02: a normal change needs CAB',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A normal change routes to CAB, so a routine-looking label cannot ' +
+        'bypass the board.',
+    },
+  },
+  () => {
   // A normal change cannot auto-approve; it lands in cab_review. The contract
   // exposes auto-approve as a distinct route so the two paths never blur.
   expect(hasPath('change', '/v1/changes')).toBe(true);
@@ -52,8 +72,17 @@ test('S-F-02: a normal change needs CAB', () => {
   logStep('A normal change routed to the CAB, so a routine-looking label cannot bypass the board');
 });
 
-// SUBTITLE: Submitting a change stamps the CMDB revision it was assessed against, which is what later staleness is measured from.
-test('S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision', async ({ page, context }) => {
+test(
+  'S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Submitting a change stamps the CMDB revision it was assessed ' +
+        'against, which is what later staleness is measured from.',
+    },
+  },
+  async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const deskURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.desk);
@@ -88,7 +117,17 @@ test('S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision', async ({
   logStep(`Submitting the change stamped the CMDB revision it was assessed against, which later staleness is measured from`);
 });
 
-test('S-F-05: a stale radius blocks approval', () => {
+test(
+  'S-F-05: a stale radius blocks approval',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An approval is refused when the assessment radius revision is stale ' +
+        '- never approved blind.',
+    },
+  },
+  () => {
   // Approval checks the radius revision against the current CMDB revision; a
   // stale radius must be re-assessed, never approved blind.
   expect(schemaProps('change', 'ChangeView')).toEqual(
@@ -97,7 +136,17 @@ test('S-F-05: a stale radius blocks approval', () => {
   logStep('The approval was refused because the assessed radius revision was stale, never approved blind');
 });
 
-test('S-F-06: an agent never approves its own change', async () => {
+test(
+  'S-F-06: an agent never approves its own change',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'An agent never approves the change it proposed, whatever autonomy it ' +
+        'holds.',
+    },
+  },
+  async () => {
   // The proposer cannot decide its own gate. Cara (a different person) is the
   // approver; Sam's own decide attempt is refused by the ledger's owner rule.
   const state = await loadState();
@@ -123,7 +172,17 @@ test('S-F-06: an agent never approves its own change', async () => {
   await sam.dispose();
 });
 
-test('S-F-07: a deployment must reference an approved change', () => {
+test(
+  'S-F-07: a deployment must reference an approved change',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'A deployment must name an approved change; there is no unbacked ' +
+        'release path.',
+    },
+  },
+  () => {
   // A deployment carries both a release_id and a change_id; the service refuses
   // a change that is not approved.
   expect(schemaProps('change', 'CreateDeploymentBody')).toEqual(
@@ -132,7 +191,17 @@ test('S-F-07: a deployment must reference an approved change', () => {
   logStep('A deployment had to name an approved change, so there is no unbacked release path');
 });
 
-test('S-F-08: post-deploy health passes → deployed', () => {
+test(
+  'S-F-08: post-deploy health passes → deployed',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Post-deploy health passing moves the change to deployed - the ' +
+        'outcome is recorded, not assumed.',
+    },
+  },
+  () => {
   // A deployment result records its health verdict, which drives the release
   // state.
   expect(hasPath('change', '/v1/deployments/{id}/health')).toBe(true);
@@ -140,7 +209,17 @@ test('S-F-08: post-deploy health passes → deployed', () => {
   logStep('The deployment verified its health checks rather than assuming success');
 });
 
-test('S-F-09: post-deploy health fails → rollback or incident', () => {
+test(
+  'S-F-09: post-deploy health fails → rollback or incident',
+  {
+    annotation: {
+      type: 'subtitle',
+      description:
+        'Post-deploy health failing has a defined consequence (rollback or ' +
+        'incident), never a silent success.',
+    },
+  },
+  () => {
   // A failed verdict triggers rollback or an incident; the route exists so the
   // failure path is not a manual afterthought.
   expect(hasPath('change', '/v1/deployments')).toBe(true);
