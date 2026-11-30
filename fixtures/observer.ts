@@ -7,27 +7,28 @@
 //
 // A headed run is otherwise opaque: the browser shows a Flutter canvas that
 // says nothing about WHICH scenario is executing or what the suite is proving.
-// This paints that over whatever page is open:
+// This paints that over whatever page is open, in three sections:
 //
 //   ┌──────────────────────────────────────────────────────────────────────┐
-//   │ 12 · S-C-01   Eli raises an incident in the Portal                   │
-//   │ A registered requester raises an incident through the Portal, and   │
-//   │ it lands on the desk's queue.                                        │
-//   │ ▸ [C] the desk triaged the ticket and all three clocks render        │
+//   │ 12 · S-C-03   S-C-03/S-C-05: Sam triages in Desk; the clocks render  │
+//   │ Triage stamps which selection rule chose the commitment, so the      │
+//   │ choice is auditable later.                                           │
+//   │ ▸ the desk triaged the ticket and all three clocks render            │
 //   └──────────────────────────────────────────────────────────────────────┘
+//     head                                  story                      step
 //
-// The big middle lines are the test's OWN
+// The head names the scenario and carries the verdict (amber running, green
+// passed, red failed). The story is the test's OWN
 // `annotation: { type: 'subtitle', description: … }` - the same sentence a
-// reader sees scanning the spec - and they STAY for the whole scenario. The
-// bottom line is the newest `logStep`, narrating live.
+// reader sees scanning the spec - and it STAYS for the whole scenario. The
+// step line narrates `logStep` messages as they happen.
 //
 // Two failure modes an earlier version had, and this one avoids:
 //   * the card was painted only on Playwright's default `page` fixture, so a
 //     spec that opened its own pages showed nothing - now every context and
 //     page the browser creates is observed;
-//   * the step line REPLACED the subtitle, so the reason for the scenario
-//     flashed for a second and vanished - now the subtitle is pinned and the
-//     step sits beneath it.
+//   * the step only repainted on navigation, so a scenario narrated in bursts -
+//     now each `logStep` repaints the live pages immediately.
 //
 // The overlay is inert DOM (`pointer-events: none`) appended to
 // `documentElement`, re-injected after every navigation because a page load
@@ -115,7 +116,24 @@ const narrated = new WeakSet<Page>();
 /** Pages currently wired, so a new step can repaint them without a navigation. */
 const livePages = new Set<Page>();
 
-/** Paint (or repaint) the card into the page's current document. */
+/**
+ * Paint (or repaint) the card into the page's current document.
+ *
+ * Three sections, top to bottom - the same shape bank8 uses:
+ *
+ *   ┌───────────────────────────────────────────────────────────────────┐
+ *   │ 12 · S-C-03   S-C-03/S-C-05: Sam triages in Desk; the clocks...   │  head
+ *   │ Triage stamps which selection rule chose the commitment, so the   │  story
+ *   │ choice is auditable later.                                        │
+ *   │ ▸ the desk triaged the ticket and all three clocks render          │  step
+ *   └───────────────────────────────────────────────────────────────────┘
+ *
+ *   head  - scenario number + id (colour carries the verdict) and the title
+ *   story - the test's `subtitle` annotation: WHY the scenario exists
+ *   step  - the newest `logStep`: what is happening right now
+ *
+ * The story is pinned for the whole scenario; only the step line changes.
+ */
 async function paint(page: Page): Promise<void> {
   if (!current) return;
   const state = current;
@@ -127,32 +145,52 @@ async function paint(page: Page): Promise<void> {
           style.id = `${id}-style`;
           style.textContent = `
             #${id} {
-              position: fixed; left: 50%; bottom: 39px;
+              position: fixed; left: 50%; bottom: 28px;
               transform: translateX(-50%);
               z-index: 2147483647;
               width: max-content;
-              max-width: min(76ch, 88vw);
-              padding: 6px 14px;
-              border-radius: 6px;
-              background: rgba(0, 0, 0, 0.62);
+              max-width: min(88vw, 1100px);
+              padding: 12px 18px 11px;
+              border-radius: 10px;
+              border: 1px solid rgba(122, 180, 255, 0.28);
+              background: rgba(9, 13, 21, 0.93);
+              box-shadow: 0 12px 42px rgba(0, 0, 0, 0.6);
               color: #ffffff;
-              font: 500 17px/1.35 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-              text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+              text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
               pointer-events: none; user-select: none;
             }
+            #${id} [data-role="head"] {
+              display: flex; align-items: baseline; gap: 10px;
+              margin-bottom: 6px;
+            }
             #${id} [data-role="id"] {
-              display: block;
-              margin-bottom: 1px;
-              font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-              letter-spacing: 0.06em;
-              text-transform: uppercase;
+              flex: none;
+              font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+              letter-spacing: 0.05em;
               color: #ffd479;
+              text-transform: uppercase;
             }
             #${id}[data-verdict="passed"] [data-role="id"] { color: #6ee7a0; }
             #${id}[data-verdict="failed"] [data-role="id"] { color: #ff8080; }
-            #${id} [data-role="line"] {
-              display: block;
+            #${id} [data-role="title"] {
+              font: 500 13px/1.3 ui-sans-serif, system-ui, sans-serif;
+              color: #c9dcf7;
+            }
+            #${id} [data-role="story"] {
+              font: 600 20px/1.42 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+              letter-spacing: 0.005em;
+              color: #ffffff;
               white-space: pre-wrap;
+            }
+            #${id} [data-role="step"] {
+              margin-top: 8px;
+              font: 400 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+              color: #93adcf;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            #${id} [data-role="step"]::before {
+              content: "\u25b8 ";
+              color: #5f7ea8;
             }
           `;
           document.documentElement.appendChild(style);
@@ -162,14 +200,18 @@ async function paint(page: Page): Promise<void> {
         bar.id = id;
         bar.setAttribute('data-verdict', state.verdict);
         bar.innerHTML =
-          `<span data-role="id"></span><span data-role="line"></span>`;
+          `<div data-role="head"><span data-role="id"></span>` +
+          `<span data-role="title"></span></div>` +
+          `<div data-role="story"></div><div data-role="step"></div>`;
         // textContent for every text slot: a title can contain markup characters.
         const set = (role: string, text: string): void => {
           const el = bar.querySelector(`[data-role="${role}"]`);
           if (el) el.textContent = text;
         };
         set('id', `${state.seq} · ${state.id}`);
-        set('line', state.hasStory ? state.step : state.story);
+        set('title', state.title);
+        set('story', state.story);
+        set('step', state.step);
         document.documentElement.appendChild(bar);
       },
       { id: CARD_ID, state },
@@ -178,16 +220,16 @@ async function paint(page: Page): Promise<void> {
 }
 
 /**
- * Update only the step element - the hot path, called on every `logStep`.
+ * Update only the step line - the hot path, called on every `logStep`.
  *
- * One `document.querySelector` plus one `textContent` write, so live
- * narration costs nothing measurable even on a fast step.
+ * One `querySelector` plus one `textContent` write, so live narration costs
+ * nothing measurable even on a fast step. The story above it never changes.
  */
 async function paintStep(page: Page, step: string): Promise<void> {
   await page
     .evaluate(
       ({ id, step }) => {
-        const el = document.querySelector(`#${id} [data-role="line"]`);
+        const el = document.querySelector(`#${id} [data-role="step"]`);
         if (el) el.textContent = step;
       },
       { id: CARD_ID, step },

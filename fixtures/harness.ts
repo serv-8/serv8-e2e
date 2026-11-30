@@ -235,7 +235,9 @@ export async function clickFlutterButton(
   }
 
   await page.mouse.click(found.x, found.y);
-  logStep(`[harness] clicked: ${text}`);
+  // Report the label that actually matched, never the set of candidates: the
+  // narration should say what was clicked, not what might have been.
+  logStep(`[harness] clicked: ${found.label}`);
 }
 
 /**
