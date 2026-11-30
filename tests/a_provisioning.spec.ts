@@ -15,7 +15,6 @@
 //   S-A-04  enroll refuses an ownerless process   (asserted from the migration)
 //   S-A-05  enroll refuses a binding above shadow (asserted from the migration)
 
-import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -27,17 +26,20 @@ import {
   loadState,
   requireState,
   logStep,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
+// SUBTITLE: Every serv8 app is installed and visible in the store, so the suite has five real apps to drive.
 test('S-A-03b: the store lists all five serv8 apps', async () => {
   const state = await loadState();
   const hostnames = requireState(state, 'appHostnames', 'globalSetup');
   expect(Object.keys(hostnames).sort()).toEqual(
     Object.keys(APP_SLUGS).sort(),
   );
-  logStep(`[A] five app instances: ${Object.values(hostnames).join(', ')}`);
+  logStep(`All five serv8 apps are installed, so the suite has real apps to drive: ${Object.values(hostnames).join(', ')}`);
 });
 
 test('S-A-06: every service reports healthy', async () => {
@@ -55,10 +57,11 @@ test('S-A-06: every service reports healthy', async () => {
     const body = (await resp.json()) as { status?: string; service?: string };
     expect(body.status).toBe('ok');
     expect(body.service).toBe(`serv8:${leaf}`);
-    logStep(`[A] serv8:${leaf} healthy`);
+    logStep(`The ${leaf} service answers its own health probe, so it is reachable on its enrolled hostname`);
   }
 });
 
+// SUBTITLE: Each app boots with a resolvable runtime context; without it the shell renders "Could not load".
 test('S-A-07: all five app instances resolve their runtime context', async () => {
   const state = await loadState();
   const hostnames = requireState(state, 'appHostnames', 'globalSetup');
@@ -93,7 +96,7 @@ test('S-A-07: all five app instances resolve their runtime context', async () =>
     const body = (await resp.json()) as { status?: string; app_slug?: string };
     expect(body.status, `${appSlug} instance is active`).toBe('active');
     expect(body.app_slug, `${appSlug} resolves its own slug`).toBe(appSlug);
-    logStep(`[A] ${appSlug} runtime context active`);
+    logStep(`The ${appSlug} app booted with a resolvable runtime context, so its shell can render`);
   }
 });
 
@@ -118,5 +121,5 @@ test('S-A-04/S-A-05: the agent migration enforces the enrollment governance asse
 
   // S-A-04: the owner-required trigger exists and is attached.
   expect(migration).toMatch(/agent_bindings_require_owner/);
-  logStep('[A] enrollment governance asserts present in the agent migration');
+  logStep('The agent schema itself refuses an ownerless binding and a machine-subject owner, so governance lives in storage rather than in a UI toggle');
 });

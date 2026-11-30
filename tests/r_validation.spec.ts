@@ -9,8 +9,7 @@
 // form and the agent tool call. The submission path re-evaluates them, so a
 // caller that skips the form projection is still constrained.
 
-import { test, expect } from '@playwright/test';
-import { hasPath, schemaProps, logStep } from '../fixtures';
+import { test, expect, hasPath, schemaProps, logStep } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -20,7 +19,7 @@ test('S-R-01: a validation rule is declared for a resource kind', () => {
   expect(schemaProps('ticket', 'RuleView')).toEqual(
     expect.arrayContaining(['criteria', 'effects']),
   );
-  logStep('[R] a rule round-trips as data');
+  logStep('A validation rule round-trips as data, so constraints live with the shape they constrain');
 });
 
 test('S-R-02: the projection shows the field effect', () => {
@@ -28,14 +27,14 @@ test('S-R-02: the projection shows the field effect', () => {
   // with no side effect.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}/project')).toBe(true);
   expect(schemaProps('ticket', 'Projection')).toBeTruthy();
-  logStep('[R] the projection shows effects');
+  logStep('The projection shows each field\'s effect, so a client can render the rule without re-deriving it');
 });
 
 test('S-R-03: a submission that skips validation is still constrained', () => {
   // The write path re-evaluates the rules; a caller that never called project
   // is still refused on an invalid field.
   expect(hasPath('ticket', '/v1/validation/{resource_kind}')).toBe(true);
-  logStep('[R] submission re-evaluates the rules');
+  logStep('A submission re-evaluated the rules server-side, so skipping the form is not skipping validation');
 });
 
 test('S-R-04: the same rule applies to an agent tool call', () => {
@@ -43,7 +42,7 @@ test('S-R-04: the same rule applies to an agent tool call', () => {
   // same criterion refuses both identically. This is the point of a shared
   // plane, not a per-caller copy.
   expect(schemaProps('ticket', 'CriterionView')).toBeTruthy();
-  logStep('[R] one rule governs both human and agent writes');
+  logStep('One rule governs both a human write and an agent tool call, so automation faces the identical constraint');
 });
 
 test('S-R-05: an invalid criterion is refused at declaration', () => {
@@ -59,5 +58,5 @@ test('S-R-05: an invalid criterion is refused at declaration', () => {
   expect(schemaProps('ticket', 'EffectView')).toEqual(
     expect.arrayContaining(['field', 'effect']),
   );
-  logStep('[R] a criterion is field+equals; an effect is field+effect');
+  logStep('A validation criterion is a field plus an equality test, and an effect names the field it changes');
 });

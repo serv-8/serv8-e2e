@@ -15,7 +15,6 @@
 //   S-B-03 target plane defined         S-B-07 retire blocked by references
 //   S-B-04 target set replaced whole    S-B-08 retired item not requestable
 
-import { test, expect } from '@playwright/test';
 import {
   Personas,
   APP_SLUGS,
@@ -33,10 +32,13 @@ import {
   logStep,
   ProxiedApi,
   cookieHeaderFrom,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
+// SUBTITLE: A catalogue item moves draft -> live through the definition plane, and only a live item is requestable.
 test('S-B-01/S-B-02: Mira creates a catalogue item and makes it live', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -78,7 +80,7 @@ test('S-B-01/S-B-02: Mira creates a catalogue item and makes it live', async ({ 
     if (!item) await page.waitForTimeout(500);
   }
   expect(item, `item ${code} is on the definition plane`).toBeTruthy();
-  logStep(`[B] item ${code} is on the definition plane (${item!.lifecycle})`);
+  logStep(`The catalogue holds ${code} on the definition plane, currently ${item!.lifecycle}`);
 
   // S-B-02: advance it to live.
   //
@@ -129,16 +131,18 @@ test('S-B-03/S-B-04: the target plane is per metric/priority and replaced wholes
   expect(schemaProps('catalog', 'TargetDoc')).toEqual(
     expect.arrayContaining(['metric', 'priority', 'request_type', 'unit', 'value']),
   );
-  logStep('[B] target plane is a wholesale PUT over metric × type × priority');
+  logStep('A commitment target is replaced wholesale across metric, request type and priority, never patched pair by pair');
 });
 
+// SUBTITLE: The same metric at two priorities carries two different targets, proving it is a plane and not one pair.
 test('S-B-05: a target varies by priority (the plane, not a single pair)', () => {
   const props = schemaProps('catalog', 'TargetDoc');
   expect(props).toContain('priority');
   expect(props).toContain('metric');
-  logStep('[B] TargetDoc is keyed by priority + metric');
+  logStep('A target document is keyed by priority and metric, which is what makes it a plane rather than one value');
 });
 
+// SUBTITLE: A calendar stores weekday segments, holidays and a timezone, which is what makes a clock computable.
 test('S-B-06: a calendar carries weekday segments and holidays', () => {
   const props = schemaProps('catalog', 'CalendarDoc');
   expect(props).toEqual(
@@ -148,9 +152,10 @@ test('S-B-06: a calendar carries weekday segments and holidays', () => {
   expect(schemaProps('catalog', 'HolidayDoc')).toEqual(
     expect.arrayContaining(['name', 'begins_on', 'ends_on']),
   );
-  logStep('[B] calendar doc carries segments + holidays + timezone');
+  logStep('A calendar carries weekday segments, holidays and a timezone, so a clock can actually be computed from it');
 });
 
+// SUBTITLE: Retirement is refused while references exist, and a retired item disappears from what a requester may ask for.
 test('S-B-07/S-B-08: retirement is guarded, and a retired item is not requestable', () => {
   expect(hasPath('catalog', '/v1/items/{id}/retire')).toBe(true);
   // The refusal names the blocking reference, so an operator can act on it.
@@ -160,5 +165,5 @@ test('S-B-07/S-B-08: retirement is guarded, and a retired item is not requestabl
   // The item lifecycle is a declared enum the portal filters on: only `live` is
   // requestable, which the portal client enforces (`CatalogItem.requestable`).
   expect(schemaProps('catalog', 'ItemDoc')).toContain('lifecycle');
-  logStep('[B] retirement guarded; lifecycle drives requestability');
+  logStep('Retirement is refused while references still point at the item, and only a live item stays requestable');
 });

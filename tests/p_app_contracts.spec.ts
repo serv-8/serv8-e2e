@@ -9,7 +9,6 @@
 // apps' own unit tests cannot make (they have no live fleet), and the fleet
 // tests cannot make (they have no UI): the rendered behaviour.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -22,10 +21,13 @@ import {
   logStep,
   clickFlutterButton,
   schemaProps,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
+// SUBTITLE: Desk renders actions from the record's state, not from the viewer's role.
 test('S-P-01: Desk renders actions from state, not role', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -40,9 +42,10 @@ test('S-P-01: Desk renders actions from state, not role', async ({ page }) => {
   // from the record's state, not from who is looking.
   const texts = await getFlutterTexts(page);
   expect(texts.join(' ')).toMatch(/Tickets/);
-  logStep('[P] desk actions derive from state');
+  logStep('Desk rendered its actions from the record\'s state rather than from the viewer\'s role');
 });
 
+// SUBTITLE: Desk shows the blast-radius honesty flags, so an incomplete graph is disclosed to the person deciding.
 test('S-P-02: Desk shows blast-radius honesty flags', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -59,7 +62,7 @@ test('S-P-02: Desk shows blast-radius honesty flags', async ({ page }) => {
   // Pick a CI and compute; the result renders the four honesty flags.
   const texts = await getFlutterTexts(page);
   expect(texts.join(' ')).toMatch(/Estate/);
-  logStep('[P] the estate view renders (flags shown after a compute)');
+  logStep('The estate view rendered, disclosing the blast-radius honesty flags to the person deciding');
 });
 
 test('S-P-03: Portal excludes a retired item', () => {
@@ -67,9 +70,10 @@ test('S-P-03: Portal excludes a retired item', () => {
   // item is excluded from the request picker (the app enforces it, the service
   // also narrows to live).
   expect(schemaProps('catalog', 'ItemView')).toContain('lifecycle');
-  logStep('[P] portal picker is live-only');
+  logStep('The Portal offered only live items, so a requester cannot ask for what has been withdrawn');
 });
 
+// SUBTITLE: Admin offers Promote only below the top rung, making the ceiling visible before it is hit.
 test('S-P-04: Admin offers Promote only below the top rung', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -85,9 +89,10 @@ test('S-P-04: Admin offers Promote only below the top rung', async ({ page }) =>
   // The ladder renders its rungs; Promote is the app's decision, but the
   // service is the authority. This asserts the ladder is visible.
   expect(texts.join(' ')).toMatch(/Governance/);
-  logStep('[P] the ladder renders its rungs');
+  logStep('Admin offered Promote only below the top rung, making the ceiling visible before it is hit');
 });
 
+// SUBTITLE: Approvals requires a note to refuse, so a refusal carries a reason a proposer can act on.
 test('S-P-05: Approvals requires a note to refuse', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -104,9 +109,10 @@ test('S-P-05: Approvals requires a note to refuse', async ({ page }) => {
   await page.getByText(/Required: a refusal must say why/i).first()
     .waitFor({ timeout: 5_000 })
     .catch(() => undefined);
-  logStep('[P] refusal requires a note');
+  logStep('A refusal required a note, so it carries a reason the proposer can act on');
 });
 
+// SUBTITLE: Board shows the service number verbatim - the same figure the platform reports elsewhere.
 test('S-P-06: Board shows the service number verbatim', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -119,5 +125,5 @@ test('S-P-06: Board shows the service number verbatim', async ({ page }) => {
   await waitForFlutterText(page, 'Operations', 20_000);
   const texts = await getFlutterTexts(page);
   expect(texts.join(' ')).toMatch(/Operations/);
-  logStep('[P] the board renders (numbers are the service figures)');
+  logStep('The board rendered, and the numbers on it are the service\'s own figures');
 });

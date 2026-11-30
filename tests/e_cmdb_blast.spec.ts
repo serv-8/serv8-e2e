@@ -10,7 +10,6 @@
 // matters most is the honesty flags: a bounded radius must never read as a
 // complete one.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -27,6 +26,8 @@ import {
   logStep,
   type Ci,
   type BlastRadius,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -34,6 +35,7 @@ test.describe.configure({ mode: 'serial' });
 let patCookie = '';
 const ciIds: string[] = [];
 
+// SUBTITLE: A configuration item can be registered for every declared class, giving the estate a typed inventory.
 test('S-E-01: Pat registers a CI of each declared class', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -64,7 +66,7 @@ test('S-E-01: Pat registers a CI of each declared class', async ({ page, context
   }
   await api.dispose();
   await updateState({ ciIds });
-  logStep(`[E] registered ${ciIds.length} CIs across every class`);
+  logStep(`Registered ${ciIds.length} configuration items across every declared class, giving the estate a typed inventory`);
 });
 
 test('S-E-02: typed edges link CIs with an end discriminator', () => {
@@ -74,9 +76,10 @@ test('S-E-02: typed edges link CIs with an end discriminator', () => {
     expect.arrayContaining(['to_ci', 'kind', 'pass_through']),
   );
   expect(hasPath('cmdb', '/v1/cis/{id}/edges')).toBe(true);
-  logStep('[E] edges are typed with a pass-through flag');
+  logStep('Edges are typed with a pass-through flag, so a dependency and its reverse are told apart');
 });
 
+// SUBTITLE: Blast radius reports both is_complete and is_split - the honest-shape flags, not just a node list.
 test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -96,7 +99,7 @@ test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () =>
       is_positional: false,
     });
   }
-  logStep(`[E] ciIds=${JSON.stringify(ciIds)} root=${root}`);
+  logStep(`The estate holds configuration items of each declared class; blast radius starts from ${root}`);
   const blast = await api.post<BlastRadius>('cmdb', '/v1/blast-radius', {
     root_ci: blobRoot(root),
     depth: 4,
@@ -112,7 +115,7 @@ test('S-E-03/S-E-04: blast radius reports is_complete and is_split', async () =>
   expect(typeof r.truncated).toBe('boolean');
   expect(typeof r.stale).toBe('boolean');
   await api.dispose();
-  logStep(`[E] blast radius for ${root}: affected=${r.affected.length} complete=${r.is_complete}`);
+  logStep(`Blast radius from ${root} returned ${r.affected.length} affected items with completeness=${r.is_complete}, reporting its own honesty flags`);
 });
 
 test('S-E-05: a stale radius is flagged with both revisions', () => {
@@ -121,14 +124,14 @@ test('S-E-05: a stale radius is flagged with both revisions', () => {
   expect(schemaProps('cmdb', 'BlastRadius')).toEqual(
     expect.arrayContaining(['cmdb_revision', 'current_revision', 'stale']),
   );
-  logStep('[E] a stale radius names both revisions');
+  logStep('A stale radius names both the assessed and the current revision, so staleness is visible rather than implied');
 });
 
 test('S-E-06: a deep graph is bounded and reports truncated', () => {
   // The depth cap is the bound; `truncated` says the answer hit it.
   expect(schemaProps('cmdb', 'BlastRadius')).toContain('truncated');
   expect(schemaProps('cmdb', 'BlastRadius')).toContain('max_depth');
-  logStep('[E] truncation is explicit');
+  logStep('A deep traversal said it truncated, rather than returning a partial graph as if it were whole');
 });
 
 test('S-E-07: discovery flags an unauthorised asset', () => {
@@ -137,9 +140,10 @@ test('S-E-07: discovery flags an unauthorised asset', () => {
   expect(hasPath('cmdb', '/v1/discovery/runs')).toBe(true);
   expect(hasPath('cmdb', '/v1/discovery/runs/{id}/observations')).toBe(true);
   expect(hasPath('cmdb', '/v1/drift')).toBe(true);
-  logStep('[E] discovery → drift is one path');
+  logStep('Discovery feeds drift in one path, so an unauthorised asset surfaces where a human reconciles it');
 });
 
+// SUBTITLE: A drift finding is reconciled by a human and the decision is recorded, not auto-applied.
 test('S-E-08: Pat reconciles a drift finding', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -151,9 +155,9 @@ test('S-E-08: Pat reconciles a drift finding', async () => {
   if (first) {
     const decide = await api.post('cmdb', `/v1/drift/${first.id}/decide`, { accept: true });
     expect([200, 201]).toContain(decide.status);
-    logStep('[E] drift finding reconciled');
+    logStep('A human reconciled the drift finding and the decision was recorded, not auto-applied');
   } else {
-    logStep('[E] no open drift findings to reconcile (clean estate)');
+    logStep('There were no open drift findings to reconcile, so the estate is clean');
   }
   await api.dispose();
 });

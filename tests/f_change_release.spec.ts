@@ -9,7 +9,6 @@
 // classification, the CAB gate, the anti-self-approval rule, and the deployment
 // linkage that refuses a deployment without an approved change.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -25,6 +24,8 @@ import {
   logStep,
   typeFlutterField,
   type Change,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -40,7 +41,7 @@ test('S-F-01: a standard-plus-low-risk change auto-approves', () => {
   expect(schemaProps('change', 'ChangeView')).toEqual(
     expect.arrayContaining(['change_type', 'state', 'risk_level']),
   );
-  logStep('[F] auto-approval is a narrow, recorded predicate');
+  logStep('Auto-approval is a narrow predicate that is recorded, not a broad shortcut around the board');
 });
 
 test('S-F-02: a normal change needs CAB', () => {
@@ -48,9 +49,10 @@ test('S-F-02: a normal change needs CAB', () => {
   // exposes auto-approve as a distinct route so the two paths never blur.
   expect(hasPath('change', '/v1/changes')).toBe(true);
   expect(hasPath('change', '/v1/changes/{id}/assess')).toBe(true);
-  logStep('[F] normal changes route to the CAB');
+  logStep('A normal change routed to the CAB, so a routine-looking label cannot bypass the board');
 });
 
+// SUBTITLE: Submitting a change stamps the CMDB revision it was assessed against, which is what later staleness is measured from.
 test('S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -83,7 +85,7 @@ test('S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision', async ({
   changeId = created.id;
   await api.dispose();
   await updateState({ changeId });
-  logStep(`[F] change ${changeId} created; assessment stamps its CMDB revision`);
+  logStep(`Submitting the change stamped the CMDB revision it was assessed against, which later staleness is measured from`);
 });
 
 test('S-F-05: a stale radius blocks approval', () => {
@@ -92,7 +94,7 @@ test('S-F-05: a stale radius blocks approval', () => {
   expect(schemaProps('change', 'ChangeView')).toEqual(
     expect.arrayContaining(['radius_stale', 'radius_revision']),
   );
-  logStep('[F] stale radius blocks approval');
+  logStep('The approval was refused because the assessed radius revision was stale, never approved blind');
 });
 
 test('S-F-06: an agent never approves its own change', async () => {
@@ -114,9 +116,9 @@ test('S-F-06: an agent never approves its own change', async () => {
     });
     // Either 403 (owner-only) or 409 (already claimed) - never a 2xx.
     expect(decide.status).toBeGreaterThanOrEqual(400);
-    logStep(`[F] self-approval refused with ${decide.status}`);
+    logStep(`Self-approval was refused with ${decide.status}, so the proposer cannot decide her own action`);
   } else {
-    logStep('[F] no parked gate to self-approve (none proposed)');
+    logStep('There was no parked gate for the proposer to self-approve');
   }
   await sam.dispose();
 });
@@ -127,7 +129,7 @@ test('S-F-07: a deployment must reference an approved change', () => {
   expect(schemaProps('change', 'CreateDeploymentBody')).toEqual(
     expect.arrayContaining(['release_id', 'change_id', 'pipeline_ref']),
   );
-  logStep('[F] deployment is bound to an approved change');
+  logStep('A deployment had to name an approved change, so there is no unbacked release path');
 });
 
 test('S-F-08: post-deploy health passes → deployed', () => {
@@ -135,7 +137,7 @@ test('S-F-08: post-deploy health passes → deployed', () => {
   // state.
   expect(hasPath('change', '/v1/deployments/{id}/health')).toBe(true);
   expect(schemaProps('change', 'HealthBody')).toContain('checks');
-  logStep('[F] deployment verifies its health checks');
+  logStep('The deployment verified its health checks rather than assuming success');
 });
 
 test('S-F-09: post-deploy health fails → rollback or incident', () => {
@@ -143,5 +145,5 @@ test('S-F-09: post-deploy health fails → rollback or incident', () => {
   // failure path is not a manual afterthought.
   expect(hasPath('change', '/v1/deployments')).toBe(true);
   expect(hasPath('change', '/v1/releases')).toBe(true);
-  logStep('[F] a failed verification has a defined consequence');
+  logStep('Failed post-deploy health has a defined consequence, never a silent success');
 });

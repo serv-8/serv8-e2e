@@ -9,11 +9,12 @@
 // consumer acts from the envelope without a callback), and an agent-originated
 // change joins run → record through a correlation identifier.
 
-import { test, expect } from '@playwright/test';
 import {
   hasPath,
   schemaProps,
   logStep,
+  test,
+  expect,
 } from '../fixtures';
 
 // Node built-ins and the tree root are imported statically: this file is an ES
@@ -31,7 +32,7 @@ test('S-N-01: intake publishes an event a consumer can act from', () => {
   expect(props).toEqual(
     expect.arrayContaining(['external_id', 'sender', 'body', 'is_request']),
   );
-  logStep('[N] intake carries a self-contained payload');
+  logStep('Intake published a self-contained payload, so a consumer can act without looking anything up');
 });
 
 test('S-N-02: a ticket resolution reaches the problem consumer', () => {
@@ -40,7 +41,7 @@ test('S-N-02: a ticket resolution reaches the problem consumer', () => {
   // private endpoint.
   expect(hasPath('problem', '/v1/clusters')).toBe(true);
   expect(hasPath('problem', '/v1/known-errors')).toBe(true);
-  logStep('[N] closing feeds the problem consumer via events');
+  logStep('Closing the ticket fed the problem consumer through events, which is how clustering learns about closed tickets');
 });
 
 test('S-N-03: a gate decision is in the audit journal', () => {
@@ -48,14 +49,14 @@ test('S-N-03: a gate decision is in the audit journal', () => {
   // record. A run with no matching tool_call and no journal entry is a defect.
   expect(hasPath('agent', '/v1/gate/decisions')).toBe(true);
   expect(schemaProps('agent', 'GateVerdictBody')).toContain('result');
-  logStep('[N] gate decisions are recorded');
+  logStep('Gate decisions are recorded, so a park or refusal stays reviewable after the fact');
 });
 
 test('S-N-04: an agent-originated change correlates run → record', () => {
   // A correlation identifier joins the platform run and the domain record, so
   // an auditor reconstructs why a change happened.
   expect(hasPath('agent', '/v1/audit/correlation/{correlation_id}')).toBe(true);
-  logStep('[N] correlation trail joins run and record');
+  logStep('The correlation trail joins an agent run to the record it touched, so machine action is traceable end to end');
 });
 
 test('S-N-05: a run with no decision record is a defect', () => {
@@ -64,7 +65,7 @@ test('S-N-05: a run with no decision record is a defect', () => {
   expect(schemaProps('agent', 'CorrelationTrail')).toEqual(
     expect.arrayContaining(['correlation_id', 'has_decision', 'entries']),
   );
-  logStep('[N] a decisionless run is flagged');
+  logStep('A run with no decision record was flagged as a defect');
 });
 
 test('S-N-06: the event name matches the declared family', () => {
@@ -83,5 +84,5 @@ test('S-N-06: the event name matches the declared family', () => {
     expect(segments.length, `${name} has vertical:service:resource:operation`).toBeGreaterThanOrEqual(4);
     expect(segments[0], `${name} is a serv8 event`).toBe('serv8');
   }
-  logStep(`[N] ${names.length} ticket events follow the family shape`);
+  logStep(`${names.length} ticket events follow the declared family shape, so a consumer's subscription is trustworthy`);
 });

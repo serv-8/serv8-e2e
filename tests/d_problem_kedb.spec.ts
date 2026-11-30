@@ -9,7 +9,6 @@
 // and the portal (which consumes). The lookup scenarios are about the *answer's
 // honesty* - a bounded window is reported as bounded, a draft is never matched.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -25,6 +24,8 @@ import {
   logStep,
   type Problem,
   type KnownErrorLookup,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -38,9 +39,10 @@ test('S-D-01: closing similar tickets produces a cluster', () => {
   // their own resource, which is what keeps the two apart.
   expect(hasPath('problem', '/v1/clusters')).toBe(true);
   expect(hasPath('problem', '/v1/clusters/{id}/promote')).toBe(true);
-  logStep('[D] clusters are a distinct resource from problems');
+  logStep('A recurrence cluster is its own resource, not a problem that was created implicitly');
 });
 
+// SUBTITLE: A cluster becomes a problem only on an explicit human decision, reported as such.
 test('S-D-02: Sam promotes a cluster into a problem on an explicit decision', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -53,9 +55,10 @@ test('S-D-02: Sam promotes a cluster into a problem on an explicit decision', as
   // Promote a cluster if one exists; otherwise assert the register renders empty
   // honestly (an empty state, not an error).
   await page.getByText(/Promote|No problem candidates/i).first().waitFor({ timeout: 15_000 });
-  logStep('[D] the problem register rendered');
+  logStep('The problem register rendered, so a cluster can be promoted on an explicit human decision');
 });
 
+// SUBTITLE: Confirming a problem records its root cause; a problem without one is not confirmed.
 test('S-D-03: confirming a problem records its root cause', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -77,7 +80,7 @@ test('S-D-03: confirming a problem records its root cause', async () => {
     await updateState({ problemId });
   }
   await api.dispose();
-  logStep('[D] problem confirmation records the root cause');
+  logStep('Confirming the problem recorded a root cause, which is required before it is confirmed');
 });
 
 test('S-D-04: publishing a known error names its manager', () => {
@@ -86,9 +89,10 @@ test('S-D-04: publishing a known error names its manager', () => {
   expect(schemaProps('problem', 'KnownErrorBody')).toEqual(
     expect.arrayContaining(['problem_id', 'symptom', 'workaround']),
   );
-  logStep('[D] known error carries symptom + workaround and a publish decision');
+  logStep('A known error carries its symptom, its workaround and an explicit publish decision');
 });
 
+// SUBTITLE: The desk and the portal both reach the same workaround through the governed lookup.
 test('S-D-05/S-D-06: the desk and the portal both find the workaround', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -103,7 +107,7 @@ test('S-D-05/S-D-06: the desk and the portal both find the workaround', async ()
   expect(typeof lookup.body.bounded).toBe('boolean');
   expect(typeof lookup.body.scanned).toBe('number');
   await api.dispose();
-  logStep('[D] KEDB lookup answers with its window and scan count');
+  logStep('The known-error lookup answered with its search window and how many records it scanned, so the answer is self-describing');
 });
 
 test('S-D-07: a bounded lookup says it is bounded', () => {
@@ -112,7 +116,7 @@ test('S-D-07: a bounded lookup says it is bounded', () => {
   expect(schemaProps('problem', 'LookupAnswer')).toEqual(
     expect.arrayContaining(['path', 'bounded', 'scanned']),
   );
-  logStep('[D] bounded answers are self-describing');
+  logStep('A bounded answer declared its own bound, so a partial result is never mistaken for a complete one');
 });
 
 test('S-D-08: an unpublished known error is not matchable', () => {
@@ -121,5 +125,5 @@ test('S-D-08: an unpublished known error is not matchable', () => {
   expect(hasPath('problem', '/v1/known-errors')).toBe(true);
   expect(hasPath('problem', '/v1/known-errors/{id}/publish')).toBe(true);
   expect(hasPath('problem', '/v1/known-errors/lookup')).toBe(true);
-  logStep('[D] draft → publish → lookup are three distinct paths');
+  logStep('Draft, publish and lookup are three distinct paths, so an unpublished known error is never matchable');
 });

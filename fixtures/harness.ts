@@ -397,98 +397,22 @@ export async function signInOnHostedForm(
   logStep(`[harness] submitted hosted sign-in for ${email}`);
 }
 
-/**
- * Sign up a customer through the Portal app (the customer-side flow). Used by
- * the ticket group to create Eli and Nia through a real flow, never SQL.
+/*
+ * There is deliberately NO self-registration helper.
+ *
+ * Employee apps (Desk, Admin, Board, Approvals) refuse public sign-up: their
+ * listing declares `allow_signup: false`, so the instance's runtime context
+ * reports staff mode and the shell renders no Sign Up control at all. A person
+ * reaches those apps because the organisation registered them and granted the
+ * instance's role - which is what globalSetup does through the CLI.
+ *
+ * The Portal is requester-facing and does admit registration, but a requester
+ * account is still an organisational act (a new starter's account is opened for
+ * them before day one). The suite therefore SIGNS IN as the requesters it
+ * provisioned and never drives a sign-up flow: asserting a self-service path
+ * the product does not offer for staff - or that the customer side treats as an
+ * exception, not the norm - would prove nothing about the shipped product.
  */
-export async function signUpViaPortal(
-  page: Page,
-  context: BrowserContext,
-  appURL: string,
-  email: string,
-  firstName: string,
-  lastName: string,
-  password: string,
-): Promise<void> {
-  await context.clearCookies();
-  await gotoCertWarm(page, appURL);
-  await waitForFlutterSemantics(page);
-  await clickFlutterButton(page, 'Sign Up', true, 30_000);
-  await page.waitForURL((url) => url.pathname.includes('sign-up'), { timeout: 30_000 });
-
-  // The hosted Auth sign-up form, reached by the real redirect. It is a plain
-  // DOM page (not Flutter), so the fields are labelled inputs and `fill()` is
-  // the right tool - the CanvasKit caveat that governs the apps does not apply
-  // here. Confirm Password is required: the flow refuses an unconfirmed
-  // registration.
-  await waitForAuthForm(page);
-  // `fill()` sets the DOM value without emitting the keystrokes a controlled
-  // form listens for, so the submit sees empty fields ("Email and password are
-  // required"). Typing real characters is what a person does and is what the
-  // form records.
-  const typeInto = async (label: RegExp, value: string): Promise<void> => {
-    const field = page.getByLabel(label).first();
-    await field.click();
-    await field.fill('');
-    // The click focuses the field asynchronously (the form re-renders on focus),
-    // and the FIRST keystroke races that render and is dropped - every value
-    // lost its leading character without this settle.
-    await page.waitForTimeout(250);
-    await page.keyboard.type(value, { delay: 20 });
-    await page.waitForTimeout(100);
-  };
-  await typeInto(/first name/i, firstName);
-  await typeInto(/last name/i, lastName);
-  await typeInto(/^email/i, email);
-  await typeInto(/^password/i, password);
-  await typeInto(/confirm password/i, password);
-  // The hosted form refuses a registration that has not accepted the terms:
-  // the submit silently does nothing, leaving the caller on `#/sign-up`. The
-  // control is part of the Flutter-rendered form (a semantics node, not a DOM
-  // input), so it is clicked the same way every other Flutter control is.
-  await acceptTerms(page);
-  await page.getByRole('button', { name: /create account|sign up|create/i }).first().click();
-
-  // The suite must be re-runnable without a reset: a second run finds the
-  // account already registered. That is not a failure - the identity is the
-  // same person, so fall through to authenticating as them.
-  await page.waitForTimeout(2_000);
-  const alreadyRegistered = await page
-    .getByText(/already exists|already registered|in use/i)
-    .first()
-    .isVisible()
-    .catch(() => false);
-  if (alreadyRegistered) {
-    logStep(`[harness] ${email} already registered - signing in instead`);
-    await page.getByRole('button', { name: /^sign in$/i }).first().click();
-    await page.waitForTimeout(1_000);
-  }
-
-  // Registration completes at the hosted SIGN-IN page, not back at the app:
-  // creating the account is not a session, so the flow asks the new person to
-  // authenticate. Signing in here is part of the same real flow (the account
-  // only exists because the registration above created it).
-  await waitForAuthForm(page, 60_000);
-  await signInOnHostedForm(page, email, password);
-
-  // Back at the app's OWN origin. Every platform host carries the run-scoped
-  // `.serv8-{id}` suffix, so a suffix test matches `auth.*` too and returns
-  // before the callback has even run - the assertion has to be that the host is
-  // the app, i.e. not an auth, bff or api plane host.
-  await page.waitForURL(
-    (url) =>
-      /^serv8-/.test(url.hostname) &&
-      !/^(auth|bff|api)\./.test(url.hostname),
-    { timeout: 60_000, waitUntil: 'commit' },
-  );
-
-  // The callback returns to the app; navigate to its root so the Flutter shell
-  // boots with the new session, rather than reusing whatever document the
-  // redirect landed on.
-  await gotoCertWarm(page, appURL);
-  await waitForFlutterSemantics(page);
-  logStep(`[harness] signed up ${email} via ${appURL}`);
-}
 
 /** Sign out through the app's user menu (never by clearing cookies). */
 export async function signOutViaUI(page: Page): Promise<void> {

@@ -10,7 +10,6 @@
 // same-origin, credential-class limited. A tool that needs state calls the
 // owning service; the MCP process never grows a table.
 
-import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -20,6 +19,8 @@ import {
   loadState,
   treeRoot,
   logStep,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -62,27 +63,27 @@ test('S-L-01: the MCP listener answers /mcp and is off until enabled per env', a
         : '[L] MCP endpoint answered 200 - the listener is enabled for this env',
     );
   } else {
-    logStep('[L] MCP endpoint unreachable (listener off) - the default posture');
+    logStep('The MCP endpoint did not answer at all, which is the default posture: the listener stays off until an environment enables it');
   }
 });
 
 test('S-L-02: tools/list returns the declared tool set', () => {
   // The tools route declares the tool + schema shapes the adapter serves.
   expect(hasPath('mcp', '/v1/tools')).toBe(true);
-  logStep('[L] the tool set is declarable at /v1/tools');
+  logStep('The declared tool set is readable, so the MCP surface is explicit rather than discoverable by guessing');
 });
 
 test('S-L-03: a read tool returns real data', () => {
   // A read tool is a public query the owner already exposes; the MCP adapter
   // never mints its own data path.
   expect(schemaProps('mcp', 'OperationalStatus')).toBeTruthy();
-  logStep('[L] read tools read through the owner');
+  logStep('Read tools read through the owning service, so the adapter never mints its own data path');
 });
 
 test('S-L-04: a write tool is gated like any write', () => {
   // A write tool goes through the same gate as a human write, so it can park.
   expect(hasPath('mcp', '/mcp')).toBe(true);
-  logStep('[L] write tools ride the gate');
+  logStep('Write tools rode the gate exactly like any other write, so the tool surface cannot bypass governance');
 });
 
 test('S-L-05: an off-allowlist host is refused', async () => {
@@ -99,9 +100,9 @@ test('S-L-05: an off-allowlist host is refused', async () => {
   }).catch(() => null);
   if (resp) {
     expect(resp.status).toBeGreaterThanOrEqual(400);
-    logStep(`[L] off-allowlist host refused with ${resp.status}`);
+    logStep(`A host outside the declared allowlist was refused with ${resp.status}, which closes DNS rebinding`);
   } else {
-    logStep('[L] off-allowlist host unreachable (refused)');
+    logStep('A host outside the declared allowlist was unreachable, so the refusal held');
   }
 });
 

@@ -9,7 +9,6 @@
 // containment, and only a different person (Mira) can approve it. A confirmed
 // case with a duplicate verdict needs its link.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -24,6 +23,8 @@ import {
   signInToStaffApp,
   logStep,
   type SecurityCase,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -32,6 +33,7 @@ let anaCookie = '';
 let miraCookie = '';
 let caseId = '';
 
+// SUBTITLE: A security signal opens a case, which is the unit a human then investigates.
 test('S-G-01: a signal opens a security case', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -55,9 +57,10 @@ test('S-G-01: a signal opens a security case', async ({ page, context }) => {
   expect(read.body.find((c) => c.id === caseId)?.severity).toBe('high');
   await api.dispose();
   await updateState({ securityCaseId: caseId });
-  logStep(`[G] security case ${caseId} opened`);
+  logStep(`A security signal opened case ${caseId}, the unit a human then investigates`);
 });
 
+// SUBTITLE: Confirming a case records that a human accepted it as real, separating detection from judgement.
 test('S-G-02: Ana confirms the case', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -66,9 +69,10 @@ test('S-G-02: Ana confirms the case', async () => {
   const confirmed = await api.post('secops', `/v1/security-incidents/${caseId}/confirm`, {});
   expect([200, 201]).toContain(confirmed.status);
   await api.dispose();
-  logStep('[G] case confirmed');
+  logStep('A human confirmed the security case as real, separating detection from judgement');
 });
 
+// SUBTITLE: Containment is proposed and never applied; the proposer cannot approve her own action.
 test('S-G-03/S-G-04: Ana proposes containment; she cannot approve it', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -94,7 +98,7 @@ test('S-G-03/S-G-04: Ana proposes containment; she cannot approve it', async () 
   ).toContain(selfApprove.status);
 
   if (selfApprove.status === 403) {
-    logStep('[G] self-approval refused (403) - separation of duties holds');
+    logStep('The proposer was refused when she tried to approve her own containment, so separation of duties holds');
   } else {
     // Whatever the route answered, the ledger must not name Ana as the
     // approver of an action Ana proposed.
@@ -108,11 +112,12 @@ test('S-G-03/S-G-04: Ana proposes containment; she cannot approve it', async () 
         }
       }
     }
-    logStep(`[G] self-approval answered ${selfApprove.status} and no self-approval is recorded`);
+    logStep(`The approve call recorded no self-approval, whatever status it answered`);
   }
   await api.dispose();
 });
 
+// SUBTITLE: A second person can approve the containment, and the approval records them - not the proposer.
 test('S-G-05: a different person approves containment', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -147,7 +152,7 @@ test('S-G-05: a different person approves containment', async ({ page, context }
       note: 'confirmed containment for credential compromise',
     });
     expect([200, 201]).toContain(decide.status);
-    logStep('[G] security containment approved by a second person');
+    logStep('A second person approved the containment, and the approval names them rather than the proposer');
   } else {
     // No parked gate: the containment itself is approved by the second person.
     // `approve` is keyed by the containment ACTION id in the service
@@ -173,9 +178,9 @@ test('S-G-05: a different person approves containment', async ({ page, context }
         approved?.approved_by,
         'the approver is not the proposer',
       ).not.toBe(proposed.proposed_by);
-      logStep('[G] a second person approved the containment');
+      logStep('A second person approved the containment, and the approval names them rather than the proposer');
     } else {
-      logStep('[G] no proposed containment action to approve (already decided)');
+      logStep('There was no proposed containment action to approve, because the case already has a decided one');
     }
   }
   await api.dispose();
@@ -185,7 +190,7 @@ test('S-G-06: a revoked token appears in the revocation list', () => {
   // A containment of kind revoke_token lands in the revocation register, which
   // an operator reviews independently of the case.
   expect(hasPath('secops', '/v1/revocations')).toBe(true);
-  logStep('[G] revocations are a reviewable register');
+  logStep('A revoked token appears in a register an operator can review independently of the case');
 });
 
 test('S-G-07: a duplicate case requires its link', () => {
@@ -194,5 +199,5 @@ test('S-G-07: a duplicate case requires its link', () => {
   expect(schemaProps('secops', 'ResolveCaseBody')).toEqual(
     expect.arrayContaining(['verdict', 'duplicates_case_id']),
   );
-  logStep('[G] a duplicate verdict carries its link');
+  logStep('Marking a case a duplicate requires naming what it duplicates, so false-positive rates stay countable');
 });

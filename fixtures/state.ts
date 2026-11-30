@@ -27,6 +27,8 @@ export interface E2EState {
   orgId?: string;
   orgDomain?: string;
   staffEnvId?: string;
+  /** The Auth env that owns CUSTOMER identities (Portal requesters). */
+  requesterEnvId?: string;
   prodEnvId?: string;
   instanceIds?: Record<string, string>;
   appHostnames?: Record<string, string>;

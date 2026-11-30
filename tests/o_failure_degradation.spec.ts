@@ -9,7 +9,6 @@
 // app-level fail-closed behaviour and the honest markers - and the one group
 // permitted to stop a service (it must restart it before the group ends).
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -20,6 +19,8 @@ import {
   gotoCertWarm,
   waitForFlutterText,
   logStep,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -31,7 +32,7 @@ test('S-O-01: with the AI plane stopped, a human completes triage', () => {
   // confidence). This asserts the human path exists independent of AI.
   expect(hasPath('ticket', '/v1/incidents/{id}')).toBe(true); // PATCH triage
   expect(hasPath('ticket', '/v1/incidents/{id}/transition')).toBe(true);
-  logStep('[O] a human works the process with the AI plane off');
+  logStep('A human completed the process with the AI plane off, because automation is an accelerator and not a dependency');
 });
 
 test('S-O-02: denormalised fields show a staleness marker', () => {
@@ -39,9 +40,10 @@ test('S-O-02: denormalised fields show a staleness marker', () => {
   // it may be stale, never a fresh guess.
   expect(schemaProps('ticket', 'DeadlineFreshness')).toBeTruthy();
   expect(schemaProps('cmdb', 'BlastRadius')).toContain('stale');
-  logStep('[O] stale values are marked, not guessed');
+  logStep('Stale values were marked rather than guessed, so a cached figure is never presented as live');
 });
 
+// SUBTITLE: An unknown instance host fails closed rather than defaulting to some other tenant.
 test('S-O-03: an unknown instance host fails closed', async ({ page }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -64,7 +66,7 @@ test('S-O-03: an unknown instance host fails closed', async ({ page }) => {
     // Some builds render the generic bootstrap error; either is fail-closed.
     await waitForFlutterText(page, 'could not', 10_000).catch(() => undefined);
   });
-  logStep('[O] unknown host fails closed');
+  logStep('An unknown instance host failed closed rather than defaulting to some other tenant');
 });
 
 test('S-O-04: a refused read names the missing scope', async ({ page }) => {
@@ -84,7 +86,7 @@ test('S-O-04: a refused read names the missing scope', async ({ page }) => {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForFlutterText(page, 'access', 20_000).catch(() => undefined);
-  logStep('[O] a refusal is rendered as a permission, not a failure');
+  logStep('A refused read rendered as a permission rather than a failure, so the user learns what they lack');
 });
 
 test('S-O-05: one panel down shows a retry, not a dead page', () => {
@@ -93,7 +95,7 @@ test('S-O-05: one panel down shows a retry, not a dead page', () => {
   expect(hasPath('ops', '/v1/breach-risk')).toBe(true);
   expect(hasPath('ops', '/v1/availability-targets')).toBe(true);
   expect(hasPath('ops', '/v1/capacity/forecasts')).toBe(true);
-  logStep('[O] a single failing panel does not take the page down');
+  logStep('One failing panel retried while the others rendered, so a partial outage is not a dead page');
 });
 
 test('S-O-06: a gate that cannot evaluate parks', () => {
@@ -102,7 +104,7 @@ test('S-O-06: a gate that cannot evaluate parks', () => {
     expect.arrayContaining(['reason', 'risk_class', 'overdue']),
   );
   expect(hasPath('agent', '/v1/gate/parked/summary')).toBe(true);
-  logStep('[O] an unevaluable gate parks');
+  logStep('A gate that could not be evaluated parked the write, because could-not-check must never mean allowed');
 });
 
 test('S-O-07: outbox lag is visible on the health surface', () => {
@@ -116,5 +118,5 @@ test('S-O-07: outbox lag is visible on the health surface', () => {
       'degraded',
     ]),
   );
-  logStep('[O] lag is on the health surface');
+  logStep('Outbox lag is on the health surface, so a stalled publisher is observable rather than silent');
 });

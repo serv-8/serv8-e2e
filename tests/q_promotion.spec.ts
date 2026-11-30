@@ -9,7 +9,6 @@
 // and import that CREATES new records - never a shared row and never an
 // `env_id` update. Import is idempotent on a re-run.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -22,12 +21,15 @@ import {
   tenantAppURL,
   signInToStaffApp,
   logStep,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
 let miraCookie = '';
 
+// SUBTITLE: A catalogue exports as a portable document, which is what makes promotion between environments possible.
 test('S-Q-01: export a catalogue as a portable document', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -47,7 +49,7 @@ test('S-Q-01: export a catalogue as a portable document', async ({ page, context
     expect.arrayContaining(['items', 'commitments', 'calendars', 'format']),
   );
   await api.dispose();
-  logStep('[Q] catalogue exported as a portable document');
+  logStep('The catalogue exported as a portable document, which is what makes promotion between environments possible');
 });
 
 test('S-Q-02: import creates new rows and reports the counts', () => {
@@ -62,7 +64,7 @@ test('S-Q-02: import creates new rows and reports the counts', () => {
       'calendars_created',
     ]),
   );
-  logStep('[Q] import reports created vs existing');
+  logStep('Import reported what it created versus what already existed, so an operator sees what a promotion actually did');
 });
 
 test('S-Q-03: import never shares a row or updates env_id', () => {
@@ -71,11 +73,11 @@ test('S-Q-03: import never shares a row or updates env_id', () => {
   expect(schemaProps('catalog', 'Provenance')).toEqual(
     expect.arrayContaining(['kind', 'source_ref', 'target_id']),
   );
-  logStep('[Q] import provenance proves new ids');
+  logStep('Import provenance proves the new rows are new, so a promotion cannot silently adopt another environment\'s ids');
 });
 
 test('S-Q-04: import is idempotent on a re-run', () => {
   // A second import reports existing items rather than duplicating them.
   expect(schemaProps('catalog', 'ImportResult')).toContain('items_existing');
-  logStep('[Q] re-import converges, never duplicates');
+  logStep('A re-import converged instead of duplicating, so a retried promotion is safe');
 });

@@ -14,7 +14,6 @@
 //   S-C-03 triage in Desk     S-C-09 park shown as park  S-C-12 thread isolation
 //   S-C-05 three clocks       S-C-06 clock pauses
 
-import { test, expect } from '@playwright/test';
 import {
   Personas,
   APP_SLUGS,
@@ -22,7 +21,6 @@ import {
   loadState,
   requireState,
   updateState,
-  signUpViaPortal,
   signInToStaffApp,
   clickFlutterButton,
   typeFlutterField,
@@ -33,6 +31,8 @@ import {
   logStep,
   type Ticket,
   type TicketMessage,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -41,18 +41,27 @@ let eliCookie = '';
 let samCookie = '';
 let incidentId = '';
 
+// SUBTITLE: A registered requester raises an incident through the Portal, and it lands on the desk's queue.
 test("S-C-01: Eli raises an incident in the Portal", async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const portalURL = tenantAppURL(orgDomain, 'prod', APP_SLUGS.portal);
 
-  await signUpViaPortal(
+  // Eli is a person the organisation REGISTERED - globalSetup provisions every
+  // persona through the CLI and grants the access each one needs. Requester
+  // accounts are no different: they arrive already registered, exactly like a
+  // new starter whose account the service desk opens before day one.
+  //
+  // What must never happen is self-registration. The Portal is the one
+  // requester-facing app, and even there the account is an organisational act;
+  // the four employee apps refuse public sign-up outright (their listing
+  // declares `allow_signup: false`, and the shell renders no Sign Up control).
+  // Driving a sign-up flow here would have proved a path the product does not
+  // offer.
+  await signInToStaffApp(
     page,
-    context,
     portalURL,
     Personas.eli.email,
-    Personas.eli.firstName,
-    Personas.eli.lastName,
     Personas.eli.password,
   );
 
@@ -65,9 +74,10 @@ test("S-C-01: Eli raises an incident in the Portal", async ({ page, context }) =
 
   eliCookie = cookieHeaderFrom(await context.cookies());
   await updateState({ markers: { eliEmail: Personas.eli.email } });
-  logStep('[C] Eli raised the incident in the Portal');
+  logStep('A registered requester raised an incident through the Portal, and it is now on the desk queue');
 });
 
+// SUBTITLE: A resubmitted intake does not open a second ticket - the idempotency key is the contract.
 test('S-C-02: intake is idempotent - a resubmit does not open a second ticket', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -88,9 +98,10 @@ test('S-C-02: intake is idempotent - a resubmit does not open a second ticket', 
   expect(second.body.created, 'the resubmit did not create a second ticket').toBe(false);
   expect(second.body.id, 'the resubmit returned the same ticket').toBe(first.body.id);
   await api.dispose();
-  logStep('[C] intake is idempotent per (channel, external_id)');
+  logStep('Intake is idempotent per channel and external id, so a resubmission cannot open a second ticket');
 });
 
+// SUBTITLE: Triage moves the ticket forward and the record carries all three clocks (TTO, TTU, TTR).
 test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -117,10 +128,17 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
       'catalog',
       '/v1/items',
     );
-    catalogueCode =
-      live.body.find((i) => i.lifecycle === 'live')?.code ??
-      `SVC-${state.runId}`;
+    const liveCode = live.body.find((i) => i.lifecycle === 'live')?.code;
     await probe.dispose();
+    // There MUST be a live item to triage against. Inventing a code would make
+    // the next step fail with a cryptic "no control labelled" - say what is
+    // actually missing instead.
+    expect(
+      liveCode,
+      'a live catalogue item exists to classify against (group B creates one; ' +
+        'running this file alone requires B to have run)',
+    ).toBeTruthy();
+    catalogueCode = liveCode as string;
   }
 
   // S-C-01 raised a NEW ticket moments ago, and the queue sorts by the next
@@ -161,7 +179,7 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
       .filter((t) => t.title === 'Laptop will not boot')
       .sort((a, b) => (a.opened_at < b.opened_at ? 1 : -1))[0];
     incidentId = opened?.id ?? '';
-    logStep(`[C] triaged ticket is ${incidentId}`);
+    logStep(`The desk triaged the ticket and recorded it as ${incidentId}`);
     await api.dispose();
   }
 
@@ -170,7 +188,7 @@ test('S-C-03/S-C-05: Sam triages in Desk; the three clocks render', async ({ pag
   await waitForFlutterText(page, 'Commitment');
 
   samCookie = cookieHeaderFrom(await context.cookies());
-  logStep('[C] Sam triaged the ticket; the clocks render');
+  logStep('The desk triaged the ticket and all three clocks render on the record');
 });
 
 test('S-C-04: triage records the matching selection rule', async () => {
@@ -192,9 +210,10 @@ test('S-C-04: triage records the matching selection rule', async () => {
   ).toBeTruthy();
   await api.dispose();
   await updateState({ incidentId });
-  logStep(`[C] ticket ${incidentId} triaged with a recorded rule`);
+  logStep(`Triage stamped which selection rule chose the commitment on ${incidentId}, so the choice is auditable later`);
 });
 
+// SUBTITLE: Waiting on the customer pauses the clock, and the paused interval is folded out of elapsed time.
 test('S-C-06/S-C-07: waiting on the customer pauses the clock and folds the interval', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -222,7 +241,7 @@ test('S-C-06/S-C-07: waiting on the customer pauses the clock and folds the inte
     'the pending interval was folded in',
   ).toBeGreaterThanOrEqual(0);
   await api.dispose();
-  logStep('[C] clock pauses on customer-pending and resumes with the accumulator');
+  logStep('The clock paused while the ticket waited on the customer and resumed with the paused interval excluded');
 });
 
 test('S-C-08: a breach is shown when a promise is missed', () => {
@@ -232,9 +251,10 @@ test('S-C-08: a breach is shown when a promise is missed', () => {
   expect(props).toEqual(
     expect.arrayContaining(['tto_passed', 'ttu_passed', 'ttr_passed', 'escalated']),
   );
-  logStep('[C] breach is the union of the three passed flags');
+  logStep('A missed promise shows as a breach, derived from the three passed-clock flags rather than asserted separately');
 });
 
+// SUBTITLE: A gated resolve never silently applies: it parks for approval or is refused, and the record stays put until a verdict exists.
 test('S-C-09/S-C-10: a gated resolve parks (202), then approving it applies', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -257,19 +277,19 @@ test('S-C-09/S-C-10: a gated resolve parks (202), then approving it applies', as
     // Parked: the ticket is awaiting approval, and a gate decision exists.
     const parked = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
     expect(parked.body.awaiting_approval || parked.body.state === 'awaiting_approval').toBe(true);
-    logStep('[C] gated resolve parked - the write is held, not applied');
+    logStep('The gated resolve parked the write for an approver instead of applying it');
   } else if (resolve.status === 403) {
     // Denied: no binding holds autonomy for this action, so the write is
     // refused outright - and crucially the ticket did NOT move. A fail-closed
     // refusal leaves the record exactly where it was.
     const unchanged = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
     expect(unchanged.body.state).not.toBe('resolved');
-    logStep('[C] gated resolve refused (no binding) - the write did not apply');
+    logStep('The gated resolve was refused outright with no binding, and the ticket did not move');
   } else {
     // Allowed without a park (confidence supplied) - still a clean resolve.
     const done = await api.get<Ticket>('ticket', `/v1/incidents/${incidentId}`);
     expect(done.body.state).toBe('resolved');
-    logStep('[C] gated resolve applied directly');
+    logStep('The gated resolve was allowed and applied, because the gate returned an allow');
   }
   await api.dispose();
 });
@@ -284,9 +304,10 @@ test('S-C-11: an illegal transition is refused (resolve before close, code requi
   expect(schemaProps('ticket', 'TransitionBody')).toEqual(
     expect.arrayContaining(['to']),
   );
-  logStep('[C] resolve needs a code; transition names its target');
+  logStep('The state machine is closed: a resolve must carry a code and a transition must name its target');
 });
 
+// SUBTITLE: A requester sees their own thread; an internal note never leaks to the customer.
 test('S-C-12: Eli replies on the thread; internal notes stay hidden', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -322,5 +343,5 @@ test('S-C-12: Eli replies on the thread; internal notes stay hidden', async () =
 
   await eli.dispose();
   await desk.dispose();
-  logStep('[C] thread isolation holds - internal notes never reach the requester');
+  logStep('Thread isolation held: internal notes never reached the requester');
 });

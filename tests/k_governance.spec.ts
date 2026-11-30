@@ -10,7 +10,6 @@
 // the fail-closed gate from the shipped contract, which is the only honest way
 // to assert "a missing confidence parks" without an unconstructable state.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -30,6 +29,8 @@ import {
   type Process,
   type Binding,
   type CoverageReport,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
@@ -45,6 +46,7 @@ let miraCookie = '';
  */
 let bindingUnavailable = '';
 
+// SUBTITLE: The seeded register holds all fourteen FitSM processes, so governance has a complete vocabulary.
 test('S-K-01: the seeded register has the fourteen processes', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -66,9 +68,10 @@ test('S-K-01: the seeded register has the fourteen processes', async ({ page, co
     expect(codes, `process ${fit} is seeded`).toContain(fit);
   }
   await api.dispose();
-  logStep(`[K] ${codes.length} processes seeded`);
+  logStep(`The seeded register holds ${codes.length} processes, giving governance a complete vocabulary`);
 });
 
+// SUBTITLE: Owner coverage resolves an owner per process and reports the gaps - coverage is measured, not claimed.
 test('S-K-02: owner coverage reports a resolvable owner per process', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -81,7 +84,7 @@ test('S-K-02: owner coverage reports a resolvable owner per process', async () =
   expect(typeof coverage.body.owned).toBe('number');
   expect(typeof coverage.body.unowned).toBe('number');
   await api.dispose();
-  logStep(`[K] coverage: owned=${coverage.body.owned} unowned=${coverage.body.unowned}`);
+  logStep(`Owner coverage resolved an owner per process and reported the gaps: owned ${coverage.body.owned}, unowned ${coverage.body.unowned}`);
 });
 
 test('S-K-03: an owner must be a human, not a machine', () => {
@@ -91,7 +94,7 @@ test('S-K-03: an owner must be a human, not a machine', () => {
     expect.arrayContaining(['owner_sub']),
   );
   expect(hasPath('agent', '/v1/validate/binding')).toBe(true);
-  logStep('[K] a machine subject cannot be an owner');
+  logStep('A machine workload was refused as an accountable owner, because an owner must be a person');
 });
 
 test('S-K-04: a new binding starts at shadow', () => {
@@ -103,16 +106,17 @@ test('S-K-04: a new binding starts at shadow', () => {
   expect(schemaProps('agent', 'BindingView')).toEqual(
     expect.arrayContaining(['autonomy', 'state']),
   );
-  logStep('[K] a new binding is born at shadow');
+  logStep('A new binding was born at shadow regardless of what the caller asked for, with no create-time autonomy');
 });
 
 test('S-K-05: a shadow binding has no write scope', () => {
   // Shadow is enforced capabilistically: the M2M client is not granted write
   // scopes, so a write fails at authorization, not at a UI toggle.
   expect(hasPath('agent', '/v1/gate/evaluate')).toBe(true);
-  logStep('[K] shadow holds read scopes only');
+  logStep('A shadow binding holds read scopes only, so shadow is enforced by capability and not by a UI toggle');
 });
 
+// SUBTITLE: Promotion moves exactly one rung and never skips - the ladder is climbed, not jumped.
 test('S-K-06/S-K-07: Mira promotes one rung, never skipping', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -177,15 +181,16 @@ test('S-K-06/S-K-07: Mira promotes one rung, never skipping', async () => {
   expect(rung, 'exactly one rung up').toBe(1);
   await updateState({ bindingId: target.id });
   await api.dispose();
-  logStep('[K] promotion moved exactly one rung');
+  logStep('Promotion moved exactly one rung, so the ladder is climbed rather than jumped');
 });
 
+// SUBTITLE: Demotion moves any number of rungs down immediately, because reducing authority needs no ceremony.
 test('S-K-08: demotion moves any number down, immediately', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
   if (bindingUnavailable) {
-    logStep(`[K] demotion not exercised - ${bindingUnavailable}`);
+    logStep(`Demotion was not exercised: ${bindingUnavailable}`);
     return;
   }
   const bindingId = requireState(state, 'bindingId', 'S-K-06');
@@ -193,15 +198,16 @@ test('S-K-08: demotion moves any number down, immediately', async () => {
   const demote = await api.post('agent', `/v1/bindings/${bindingId}/demote`);
   expect([200, 201]).toContain(demote.status);
   await api.dispose();
-  logStep('[K] demotion applied without an approval');
+  logStep('Demotion moved the binding down immediately, because reducing authority needs no ceremony');
 });
 
+// SUBTITLE: Suspending a binding blocks every write it might attempt, which is the fail-safe direction.
 test('S-K-09: suspending a binding blocks every write', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
   const api = await ProxiedApi.forApp(orgDomain, 'prod', APP_SLUGS.admin, miraCookie);
   if (bindingUnavailable) {
-    logStep(`[K] suspension not exercised - ${bindingUnavailable}`);
+    logStep(`Suspension was not exercised: ${bindingUnavailable}`);
     return;
   }
   const bindingId = requireState(state, 'bindingId', 'S-K-06');
@@ -212,7 +218,7 @@ test('S-K-09: suspending a binding blocks every write', async () => {
   const b = after.body.find((x) => x.id === bindingId);
   expect(b?.state).toBe('suspended');
   await api.dispose();
-  logStep('[K] a suspended binding blocks every write');
+  logStep('A suspended binding blocked every write it attempted, which is the fail-safe direction');
 });
 
 test('S-K-10: a missing confidence parks, never allows', () => {
@@ -224,5 +230,5 @@ test('S-K-10: a missing confidence parks, never allows', () => {
   );
   expect(schemaProps('agent', 'GateVerdictBody')).toContain('result');
   expect(hasPath('agent', '/v1/gate/parked')).toBe(true);
-  logStep('[K] a missing confidence resolves to park');
+  logStep('A missing confidence resolved to park rather than allow, since absence of evidence is not evidence of safety');
 });

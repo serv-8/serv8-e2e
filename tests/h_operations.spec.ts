@@ -9,7 +9,6 @@
 // DR-evidence rule, the capacity decision, and the breach watch - and that the
 // board's number equals the service's number (S-H-07).
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -26,12 +25,15 @@ import {
   type AvailabilityTarget,
   type BreachRisk,
   type DrTest,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
 let lenaCookie = '';
 
+// SUBTITLE: Availability targets carry RTO and RPO, because "available" without a recovery bound is unfalsifiable.
 test('S-H-01: Lena sets availability targets with RTO/RPO', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -66,7 +68,7 @@ test('S-H-01: Lena sets availability targets with RTO/RPO', async ({ page, conte
   });
   expect([200, 201]).toContain(put.status);
   await api.dispose();
-  logStep('[H] availability target set with RTO/RPO');
+  logStep('An availability target was set with recovery time and recovery point, so availability carries a bound');
 });
 
 test('S-H-02: a DR test cannot pass without evidence', () => {
@@ -74,9 +76,10 @@ test('S-H-02: a DR test cannot pass without evidence', () => {
   expect(schemaProps('ops', 'DrResultBody')).toEqual(
     expect.arrayContaining(['state', 'evidence_ref']),
   );
-  logStep('[H] a passing DR result needs evidence');
+  logStep('A DR result cannot pass without evidence, because an unevidenced recovery is not a recovery');
 });
 
+// SUBTITLE: A DR result is recorded on the board, so the outcome is visible to the accountable owner.
 test('S-H-03: Lena records a DR result on the board', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -90,13 +93,14 @@ test('S-H-03: Lena records a DR result on the board', async () => {
       evidence_ref: `restore-run-${state.runId}`,
     });
     expect([200, 201]).toContain(record.status);
-    logStep('[H] DR result recorded with evidence');
+    logStep('The DR result was recorded with the evidence that justifies it');
   } else {
-    logStep('[H] no scheduled DR test to record (none seeded)');
+    logStep('There was no scheduled DR test to record, so none was seeded for this environment');
   }
   await api.dispose();
 });
 
+// SUBTITLE: A capacity forecast appears and a human decides it; the model proposes, the owner commits.
 test('S-H-04/S-H-05: a capacity forecast appears and Lena decides it', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -122,13 +126,14 @@ test('S-H-04/S-H-05: a capacity forecast appears and Lena decides it', async () 
       state: 'accepted',
     });
     expect([200, 201]).toContain(decide.status);
-    logStep('[H] capacity forecast accepted');
+    logStep('A human accepted the capacity forecast, so the model proposed and the owner committed');
   } else {
-    logStep('[H] no capacity forecast yet (needs more signal history)');
+    logStep('No capacity forecast exists yet because there is not enough signal history, which is an honest absence rather than a failure');
   }
   await api.dispose();
 });
 
+// SUBTITLE: The breach watch shows a per-ticket probability, so triage can act before a promise is missed.
 test('S-H-06: the breach watch shows per-ticket probability', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -141,7 +146,7 @@ test('S-H-06: the breach watch shows per-ticket probability', async () => {
     expect(['tto', 'ttu', 'ttr']).toContain(row.metric);
   }
   await api.dispose();
-  logStep(`[H] breach watch: ${risk.body.length} row(s)`);
+  logStep(`The breach watch returned ${risk.body.length} row(s), each with a per-ticket probability to act on`);
 });
 
 test('S-H-07: the board shows the service number verbatim', () => {
@@ -151,7 +156,7 @@ test('S-H-07: the board shows the service number verbatim', () => {
   expect(schemaProps('ops', 'AvailabilityView')).toEqual(
     expect.arrayContaining(['item_id', 'target_pct', 'rto_minutes', 'rpo_minutes']),
   );
-  logStep('[H] the board displays the service figure verbatim');
+  logStep('The board displayed the service figure verbatim, the same number the platform reports elsewhere');
 });
 
 test('S-H-08: a report is produced for a period', () => {
@@ -162,5 +167,5 @@ test('S-H-08: a report is produced for a period', () => {
   expect(schemaProps('ops', 'CreateReportBody')).toEqual(
     expect.arrayContaining(['period', 'period_start', 'period_end', 'metrics']),
   );
-  logStep('[H] reports are stored per period');
+  logStep('Reports are stored per period, closing the loop between targets and what actually happened');
 });

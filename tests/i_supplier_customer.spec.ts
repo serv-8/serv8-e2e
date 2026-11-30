@@ -10,7 +10,6 @@
 // service port. It proves the register, the contract link, the vendor bridge,
 // and the lawful-basis rule on a communication preference.
 
-import { test, expect } from '@playwright/test';
 import {
   loadState,
   requireState,
@@ -25,12 +24,15 @@ import {
   signInToStaffApp,
   logStep,
   type Supplier,
+  test,
+  expect,
 } from '../fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
 let miraCookie = '';
 
+// SUBTITLE: A supplier is registered with its support channel, which is how the desk actually reaches them.
 test('S-I-01: a supplier is registered with its support channel', async ({ page, context }) => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -58,9 +60,10 @@ test('S-I-01: a supplier is registered with its support channel', async ({ page,
   expect(read.body.find((s) => s.id === supplier.id)?.support_channel).toBe('portal');
   await updateState({ supplierId: supplier.id });
   await api.dispose();
-  logStep(`[I] supplier ${supplier.id} registered`);
+  logStep(`A supplier was registered with its support channel, which is how the desk actually reaches them`);
 });
 
+// SUBTITLE: An underpinning contract links a supplier to the catalogue item it supports, so the SLA has a backer.
 test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async () => {
   const state = await loadState();
   const orgDomain = requireState(state, 'orgDomain', 'globalSetup');
@@ -91,20 +94,22 @@ test('S-I-02: an underpinning contract links supplier ↔ catalogue item', async
   });
   expect([200, 201]).toContain(contract.status);
   await api.dispose();
-  logStep('[I] underpinning contract links the supplier to the catalogue item');
+  logStep('An underpinning contract linked the supplier to the catalogue item it supports, so the SLA has a backer');
 });
 
+// SUBTITLE: A vendor ticket bridges a supplier and an incident, keeping the external wait visible internally.
 test('S-I-03: a vendor ticket links a supplier to an incident', () => {
   expect(hasPath('supplier', '/v1/vendor-tickets')).toBe(true);
   expect(schemaProps('supplier', 'VendorTicketBody')).toEqual(
     expect.arrayContaining(['supplier_id', 'incident_id', 'subject']),
   );
-  logStep('[I] the vendor bridge references both sides');
+  logStep('A vendor ticket references both a supplier and an incident, keeping the external wait visible internally');
 });
 
+// SUBTITLE: A customer group carries its own contacts and preferences, separate from internal users.
 test('S-I-04: a customer group and its contacts exist', () => {
   expect(hasPath('supplier', '/v1/customers/{id}/preferences')).toBe(true);
-  logStep('[I] customers carry their own preferences');
+  logStep('A customer group carries its own contacts and preferences, separate from internal users');
 });
 
 test('S-I-05: a communication preference needs a lawful basis', () => {
@@ -112,13 +117,14 @@ test('S-I-05: a communication preference needs a lawful basis', () => {
   expect(schemaProps('supplier', 'PreferenceBody')).toEqual(
     expect.arrayContaining(['channel', 'opted_in', 'lawful_basis']),
   );
-  logStep('[I] a preference without a lawful basis is refused');
+  logStep('A communication preference must name a lawful basis, so consent is recorded rather than assumed');
 });
 
+// SUBTITLE: Post-ticket feedback records sentiment against the ticket, closing the requester's side of the loop.
 test('S-I-06: post-ticket feedback records sentiment', () => {
   expect(hasPath('supplier', '/v1/feedback')).toBe(true);
   expect(schemaProps('supplier', 'FeedbackBody')).toEqual(
     expect.arrayContaining(['ticket_id', 'sentiment']),
   );
-  logStep('[I] feedback links a ticket and its sentiment');
+  logStep('Post-ticket feedback recorded sentiment against the ticket, closing the requester\'s side of the loop');
 });
