@@ -1,5 +1,7 @@
 # serv8-e2e - End-to-End Test Suite
 
+**Website: [serv.sentin8.dev](https://serv.sentin8.dev/)** - the product pages, the design of record per service, and the security model.
+
 ## 1. Summary
 
 The serv8 vertical's end-to-end suite. It drives the services and apps exactly like a real user: browser UI + the BFF proxy only - **no
