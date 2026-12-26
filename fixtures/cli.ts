@@ -14,6 +14,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { treeRoot } from './env.js';
 import { Auth8URL, DOMAIN } from './testdata.js';
 import { logStep } from './log.js';
@@ -57,13 +58,14 @@ function planeEnv(): NodeJS.ProcessEnv {
     // ("no workload certificate pair for PostgreSQL role 'sentin8'").
     SENTIN8_M2M_CREDENTIALS_DIR:
       process.env.SENTIN8_M2M_CREDENTIALS_DIR ??
-      join(root, '.run', 'secrets', 'm2m-credentials'),
+      join(process.env.SENTIN8_STATE_DIR ?? join(homedir(), '.sentin8'), 'secrets', 'm2m-credentials'),
     // The operator/DDL role (`sentin8`) presents the FIXED `postgres-ops` pair,
     // which `make infra-tls` writes to `secrets/infra-tls`, not to the m2m dir.
     SENTIN8_INFRA_TLS_DIR:
-      process.env.SENTIN8_INFRA_TLS_DIR ?? join(root, '.run', 'secrets', 'infra-tls'),
-    SENTIN8_SECRETS_DIR: process.env.SENTIN8_SECRETS_DIR ?? join(root, '.run', 'secrets'),
-    SENTIN8_RUN_DIR: process.env.SENTIN8_RUN_DIR ?? join(root, '.run'),
+      process.env.SENTIN8_INFRA_TLS_DIR ?? join(process.env.SENTIN8_STATE_DIR ?? join(homedir(), '.sentin8'), 'secrets', 'infra-tls'),
+    SENTIN8_STATE_DIR: process.env.SENTIN8_STATE_DIR ?? join(homedir(), '.sentin8'),
+    SENTIN8_SECRETS_DIR: process.env.SENTIN8_SECRETS_DIR ?? join(process.env.SENTIN8_STATE_DIR ?? join(homedir(), '.sentin8'), 'secrets'),
+    SENTIN8_RUN_DIR: process.env.SENTIN8_RUN_DIR ?? join(process.env.XDG_RUNTIME_DIR ?? join(root, 'tmp'), 'sentin8'),
     SENTIN8_DOMAIN: process.env.SENTIN8_DOMAIN,
     SENTIN8_TLS_PQ_MODE: process.env.SENTIN8_TLS_PQ_MODE,
     SENTIN8_TLS_CIPHER_PROFILE: process.env.SENTIN8_TLS_CIPHER_PROFILE,
