@@ -30,7 +30,7 @@ test.describe.configure({ mode: 'serial' });
 let miraCookie = '';
 
 test(
-  'S-Q-01: export a catalogue as a portable document',
+  'export a catalogue as a portable document',
   {
     annotation: {
       type: 'subtitle',
@@ -62,7 +62,7 @@ test(
 });
 
 test(
-  'S-Q-02: import creates new rows and reports the counts',
+  'import creates new rows and reports the counts',
   {
     annotation: {
       type: 'subtitle',
@@ -87,7 +87,7 @@ test(
 });
 
 test(
-  'S-Q-03: import never shares a row or updates env_id',
+  'import never shares a row or updates env_id',
   {
     annotation: {
       type: 'subtitle',
@@ -106,7 +106,7 @@ test(
 });
 
 test(
-  'S-Q-04: import is idempotent on a re-run',
+  'import is idempotent on a re-run',
   {
     annotation: {
       type: 'subtitle',

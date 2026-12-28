@@ -52,7 +52,7 @@ test(
 });
 
 test(
-  'S-A-06: every service reports healthy',
+  'every service reports healthy',
   {
     annotation: {
       type: 'subtitle',
@@ -81,7 +81,7 @@ test(
 });
 
 test(
-  'S-A-07: all five app instances resolve their runtime context',
+  'all five app instances resolve their runtime context',
   {
     annotation: {
       type: 'subtitle',
@@ -129,7 +129,7 @@ test(
 });
 
 test(
-  'S-A-04/S-A-05: the agent migration enforces the enrollment governance asserts',
+  'the agent migration enforces the enrollment governance asserts',
   {
     annotation: {
       type: 'subtitle',

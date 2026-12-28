@@ -39,7 +39,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-B-01/S-B-02: Mira creates a catalogue item and makes it live',
+  'Mira creates a catalogue item and makes it live',
   {
     annotation: {
       type: 'subtitle',
@@ -126,7 +126,7 @@ test(
 });
 
 test(
-  'S-B-03/S-B-04: the target plane is per metric/priority and replaced wholesale',
+  'the target plane is per metric/priority and replaced wholesale',
   {
     annotation: {
       type: 'subtitle',
@@ -154,7 +154,7 @@ test(
 });
 
 test(
-  'S-B-05: a target varies by priority (the plane, not a single pair)',
+  'a target varies by priority (the plane, not a single pair)',
   {
     annotation: {
       type: 'subtitle',
@@ -171,7 +171,7 @@ test(
 });
 
 test(
-  'S-B-06: a calendar carries weekday segments and holidays',
+  'a calendar carries weekday segments and holidays',
   {
     annotation: {
       type: 'subtitle',
@@ -193,7 +193,7 @@ test(
 });
 
 test(
-  'S-B-07/S-B-08: retirement is guarded, and a retired item is not requestable',
+  'retirement is guarded, and a retired item is not requestable',
   {
     annotation: {
       type: 'subtitle',

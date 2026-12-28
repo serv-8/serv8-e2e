@@ -26,7 +26,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-L-01: the MCP listener answers /mcp and is off until enabled per env',
+  'the MCP listener answers /mcp and is off until enabled per env',
   {
     annotation: {
       type: 'subtitle',
@@ -79,7 +79,7 @@ test(
 });
 
 test(
-  'S-L-02: tools/list returns the declared tool set',
+  'tools/list returns the declared tool set',
   {
     annotation: {
       type: 'subtitle',
@@ -95,7 +95,7 @@ test(
 });
 
 test(
-  'S-L-03: a read tool returns real data',
+  'a read tool returns real data',
   {
     annotation: {
       type: 'subtitle',
@@ -112,7 +112,7 @@ test(
 });
 
 test(
-  'S-L-04: a write tool is gated like any write',
+  'a write tool is gated like any write',
   {
     annotation: {
       type: 'subtitle',
@@ -128,7 +128,7 @@ test(
 });
 
 test(
-  'S-L-05: an off-allowlist host is refused',
+  'an off-allowlist host is refused',
   {
     annotation: {
       type: 'subtitle',
@@ -158,7 +158,7 @@ test(
 });
 
 test(
-  'S-L-06: the MCP process holds no tables (stateful tools call the owner)',
+  'the MCP process holds no tables (stateful tools call the owner)',
   {
     annotation: {
       type: 'subtitle',

@@ -34,7 +34,7 @@ test.describe.configure({ mode: 'serial' });
 let lenaCookie = '';
 
 test(
-  'S-H-01: Lena sets availability targets with RTO/RPO',
+  'Lena sets availability targets with RTO/RPO',
   {
     annotation: {
       type: 'subtitle',
@@ -81,7 +81,7 @@ test(
 });
 
 test(
-  'S-H-02: a DR test cannot pass without evidence',
+  'a DR test cannot pass without evidence',
   {
     annotation: {
       type: 'subtitle',
@@ -99,7 +99,7 @@ test(
 });
 
 test(
-  'S-H-03: Lena records a DR result on the board',
+  'Lena records a DR result on the board',
   {
     annotation: {
       type: 'subtitle',
@@ -129,7 +129,7 @@ test(
 });
 
 test(
-  'S-H-04/S-H-05: a capacity forecast appears and Lena decides it',
+  'a capacity forecast appears and Lena decides it',
   {
     annotation: {
       type: 'subtitle',
@@ -171,7 +171,7 @@ test(
 });
 
 test(
-  'S-H-06: the breach watch shows per-ticket probability',
+  'the breach watch shows per-ticket probability',
   {
     annotation: {
       type: 'subtitle',
@@ -196,7 +196,7 @@ test(
 });
 
 test(
-  'S-H-07: the board shows the service number verbatim',
+  'the board shows the service number verbatim',
   {
     annotation: {
       type: 'subtitle',
@@ -216,7 +216,7 @@ test(
 });
 
 test(
-  'S-H-08: a report is produced for a period',
+  'a report is produced for a period',
   {
     annotation: {
       type: 'subtitle',

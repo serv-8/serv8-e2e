@@ -43,7 +43,7 @@ let samCookie = '';
 let incidentId = '';
 
 test(
-  "S-C-01: Eli raises an incident in the Portal",
+  "Eli raises an incident in the Portal",
   {
     annotation: {
       type: 'subtitle',
@@ -88,7 +88,7 @@ test(
 });
 
 test(
-  'S-C-02: intake is idempotent - a resubmit does not open a second ticket',
+  'intake is idempotent - a resubmit does not open a second ticket',
   {
     annotation: {
       type: 'subtitle',
@@ -121,7 +121,7 @@ test(
 });
 
 test(
-  'S-C-03/S-C-05: Sam triages in Desk; the three clocks render',
+  'Sam triages in Desk; the three clocks render',
   {
     annotation: {
       type: 'subtitle',
@@ -237,7 +237,7 @@ test(
 });
 
 test(
-  'S-C-04: triage records the matching selection rule',
+  'triage records the matching selection rule',
   {
     annotation: {
       type: 'subtitle',
@@ -269,7 +269,7 @@ test(
 });
 
 test(
-  'S-C-06/S-C-07: waiting on the customer pauses the clock and folds the interval',
+  'waiting on the customer pauses the clock and folds the interval',
   {
     annotation: {
       type: 'subtitle',
@@ -309,7 +309,7 @@ test(
 });
 
 test(
-  'S-C-08: a breach is shown when a promise is missed',
+  'a breach is shown when a promise is missed',
   {
     annotation: {
       type: 'subtitle',
@@ -329,7 +329,7 @@ test(
 });
 
 test(
-  'S-C-09/S-C-10: a gated resolve parks (202), then approving it applies',
+  'a gated resolve parks (202), then approving it applies',
   {
     annotation: {
       type: 'subtitle',
@@ -378,7 +378,7 @@ test(
 });
 
 test(
-  'S-C-11: an illegal transition is refused (resolve before close, code required)',
+  'an illegal transition is refused (resolve before close, code required)',
   {
     annotation: {
       type: 'subtitle',
@@ -401,7 +401,7 @@ test(
 });
 
 test(
-  'S-C-12: Eli replies on the thread; internal notes stay hidden',
+  'Eli replies on the thread; internal notes stay hidden',
   {
     annotation: {
       type: 'subtitle',

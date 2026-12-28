@@ -47,7 +47,7 @@ let miraCookie = '';
 let bindingUnavailable = '';
 
 test(
-  'S-K-01: the seeded register has the fourteen processes',
+  'the seeded register has the fourteen processes',
   {
     annotation: {
       type: 'subtitle',
@@ -81,7 +81,7 @@ test(
 });
 
 test(
-  'S-K-02: owner coverage reports a resolvable owner per process',
+  'owner coverage reports a resolvable owner per process',
   {
     annotation: {
       type: 'subtitle',
@@ -106,7 +106,7 @@ test(
 });
 
 test(
-  'S-K-03: an owner must be a human, not a machine',
+  'an owner must be a human, not a machine',
   {
     annotation: {
       type: 'subtitle',
@@ -126,7 +126,7 @@ test(
 });
 
 test(
-  'S-K-04: a new binding starts at shadow',
+  'a new binding starts at shadow',
   {
     annotation: {
       type: 'subtitle',
@@ -148,7 +148,7 @@ test(
 });
 
 test(
-  'S-K-05: a shadow binding has no write scope',
+  'a shadow binding has no write scope',
   {
     annotation: {
       type: 'subtitle',
@@ -165,7 +165,7 @@ test(
 });
 
 test(
-  'S-K-06/S-K-07: Mira promotes one rung, never skipping',
+  'Mira promotes one rung, never skipping',
   {
     annotation: {
       type: 'subtitle',
@@ -242,7 +242,7 @@ test(
 });
 
 test(
-  'S-K-08: demotion moves any number down, immediately',
+  'demotion moves any number down, immediately',
   {
     annotation: {
       type: 'subtitle',
@@ -268,7 +268,7 @@ test(
 });
 
 test(
-  'S-K-09: suspending a binding blocks every write',
+  'suspending a binding blocks every write',
   {
     annotation: {
       type: 'subtitle',
@@ -297,7 +297,7 @@ test(
 });
 
 test(
-  'S-K-10: a missing confidence parks, never allows',
+  'a missing confidence parks, never allows',
   {
     annotation: {
       type: 'subtitle',

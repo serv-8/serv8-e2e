@@ -35,7 +35,7 @@ let samCookie = '';
 let problemId = '';
 
 test(
-  'S-D-01: closing similar tickets produces a cluster',
+  'closing similar tickets produces a cluster',
   {
     annotation: {
       type: 'subtitle',
@@ -54,7 +54,7 @@ test(
 });
 
 test(
-  'S-D-02: Sam promotes a cluster into a problem on an explicit decision',
+  'Sam promotes a cluster into a problem on an explicit decision',
   {
     annotation: {
       type: 'subtitle',
@@ -79,7 +79,7 @@ test(
 });
 
 test(
-  'S-D-03: confirming a problem records its root cause',
+  'confirming a problem records its root cause',
   {
     annotation: {
       type: 'subtitle',
@@ -113,7 +113,7 @@ test(
 });
 
 test(
-  'S-D-04: publishing a known error names its manager',
+  'publishing a known error names its manager',
   {
     annotation: {
       type: 'subtitle',
@@ -130,7 +130,7 @@ test(
 });
 
 test(
-  'S-D-05/S-D-06: the desk and the portal both find the workaround',
+  'the desk and the portal both find the workaround',
   {
     annotation: {
       type: 'subtitle',
@@ -157,7 +157,7 @@ test(
 });
 
 test(
-  'S-D-07: a bounded lookup says it is bounded',
+  'a bounded lookup says it is bounded',
   {
     annotation: {
       type: 'subtitle',
@@ -176,7 +176,7 @@ test(
 });
 
 test(
-  'S-D-08: an unpublished known error is not matchable',
+  'an unpublished known error is not matchable',
   {
     annotation: {
       type: 'subtitle',

@@ -26,7 +26,7 @@ import { treeRoot } from '../fixtures/testdata.js';
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-N-01: intake publishes an event a consumer can act from',
+  'intake publishes an event a consumer can act from',
   {
     annotation: {
       type: 'subtitle',
@@ -46,7 +46,7 @@ test(
 });
 
 test(
-  'S-N-02: a ticket resolution reaches the problem consumer',
+  'a ticket resolution reaches the problem consumer',
   {
     annotation: {
       type: 'subtitle',
@@ -65,7 +65,7 @@ test(
 });
 
 test(
-  'S-N-03: a gate decision is in the audit journal',
+  'a gate decision is in the audit journal',
   {
     annotation: {
       type: 'subtitle',
@@ -83,7 +83,7 @@ test(
 });
 
 test(
-  'S-N-04: an agent-originated change correlates run → record',
+  'an agent-originated change correlates run → record',
   {
     annotation: {
       type: 'subtitle',
@@ -100,7 +100,7 @@ test(
 });
 
 test(
-  'S-N-05: a run with no decision record is a defect',
+  'a run with no decision record is a defect',
   {
     annotation: {
       type: 'subtitle',
@@ -119,7 +119,7 @@ test(
 });
 
 test(
-  'S-N-06: the event name matches the declared family',
+  'the event name matches the declared family',
   {
     annotation: {
       type: 'subtitle',

@@ -14,7 +14,7 @@ import { test, expect, hasPath, schemaProps, logStep } from '../fixtures';
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-R-01: a validation rule is declared for a resource kind',
+  'a validation rule is declared for a resource kind',
   {
     annotation: {
       type: 'subtitle',
@@ -33,7 +33,7 @@ test(
 });
 
 test(
-  'S-R-02: the projection shows the field effect',
+  'the projection shows the field effect',
   {
     annotation: {
       type: 'subtitle',
@@ -51,7 +51,7 @@ test(
 });
 
 test(
-  'S-R-03: a submission that skips validation is still constrained',
+  'a submission that skips validation is still constrained',
   {
     annotation: {
       type: 'subtitle',
@@ -68,7 +68,7 @@ test(
 });
 
 test(
-  'S-R-04: the same rule applies to an agent tool call',
+  'the same rule applies to an agent tool call',
   {
     annotation: {
       type: 'subtitle',
@@ -86,7 +86,7 @@ test(
 });
 
 test(
-  'S-R-05: an invalid criterion is refused at declaration',
+  'an invalid criterion is refused at declaration',
   {
     annotation: {
       type: 'subtitle',

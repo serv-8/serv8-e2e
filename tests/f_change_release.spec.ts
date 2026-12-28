@@ -35,7 +35,7 @@ let samCookie = '';
 let changeId = '';
 
 test(
-  'S-F-01: a standard-plus-low-risk change auto-approves',
+  'a standard-plus-low-risk change auto-approves',
   {
     annotation: {
       type: 'subtitle',
@@ -56,7 +56,7 @@ test(
 });
 
 test(
-  'S-F-02: a normal change needs CAB',
+  'a normal change needs CAB',
   {
     annotation: {
       type: 'subtitle',
@@ -74,7 +74,7 @@ test(
 });
 
 test(
-  'S-F-03/S-F-04: Sam submits; assessment stamps the CMDB revision',
+  'Sam submits; assessment stamps the CMDB revision',
   {
     annotation: {
       type: 'subtitle',
@@ -119,7 +119,7 @@ test(
 });
 
 test(
-  'S-F-05: a stale radius blocks approval',
+  'a stale radius blocks approval',
   {
     annotation: {
       type: 'subtitle',
@@ -138,7 +138,7 @@ test(
 });
 
 test(
-  'S-F-06: an agent never approves its own change',
+  'an agent never approves its own change',
   {
     annotation: {
       type: 'subtitle',
@@ -174,7 +174,7 @@ test(
 });
 
 test(
-  'S-F-07: a deployment must reference an approved change',
+  'a deployment must reference an approved change',
   {
     annotation: {
       type: 'subtitle',
@@ -193,7 +193,7 @@ test(
 });
 
 test(
-  'S-F-08: post-deploy health passes → deployed',
+  'post-deploy health passes → deployed',
   {
     annotation: {
       type: 'subtitle',
@@ -211,7 +211,7 @@ test(
 });
 
 test(
-  'S-F-09: post-deploy health fails → rollback or incident',
+  'post-deploy health fails → rollback or incident',
   {
     annotation: {
       type: 'subtitle',

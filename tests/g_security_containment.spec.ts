@@ -34,7 +34,7 @@ let miraCookie = '';
 let caseId = '';
 
 test(
-  'S-G-01: a signal opens a security case',
+  'a signal opens a security case',
   {
     annotation: {
       type: 'subtitle',
@@ -70,7 +70,7 @@ test(
 });
 
 test(
-  'S-G-02: Ana confirms the case',
+  'Ana confirms the case',
   {
     annotation: {
       type: 'subtitle',
@@ -91,7 +91,7 @@ test(
 });
 
 test(
-  'S-G-03/S-G-04: Ana proposes containment; she cannot approve it',
+  'Ana proposes containment; she cannot approve it',
   {
     annotation: {
       type: 'subtitle',
@@ -145,7 +145,7 @@ test(
 });
 
 test(
-  'S-G-05: a different person approves containment',
+  'a different person approves containment',
   {
     annotation: {
       type: 'subtitle',
@@ -223,7 +223,7 @@ test(
 });
 
 test(
-  'S-G-06: a revoked token appears in the revocation list',
+  'a revoked token appears in the revocation list',
   {
     annotation: {
       type: 'subtitle',
@@ -240,7 +240,7 @@ test(
 });
 
 test(
-  'S-G-07: a duplicate case requires its link',
+  'a duplicate case requires its link',
   {
     annotation: {
       type: 'subtitle',

@@ -14,7 +14,7 @@ import { test, expect, hasPath, schemaProps, logStep } from '../fixtures';
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-S-01: triage works with the AI plane off',
+  'triage works with the AI plane off',
   {
     annotation: {
       type: 'subtitle',
@@ -33,7 +33,7 @@ test(
 });
 
 test(
-  'S-S-02: change approval works with Flow off',
+  'change approval works with Flow off',
   {
     annotation: {
       type: 'subtitle',
@@ -50,7 +50,7 @@ test(
 });
 
 test(
-  'S-S-03: reporting shows the last computed value with a marker',
+  'reporting shows the last computed value with a marker',
   {
     annotation: {
       type: 'subtitle',
@@ -67,7 +67,7 @@ test(
 });
 
 test(
-  'S-S-04: re-enabling automation resumes without replaying writes',
+  're-enabling automation resumes without replaying writes',
   {
     annotation: {
       type: 'subtitle',

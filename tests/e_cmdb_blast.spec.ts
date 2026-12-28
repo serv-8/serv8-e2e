@@ -36,7 +36,7 @@ let patCookie = '';
 const ciIds: string[] = [];
 
 test(
-  'S-E-01: Pat registers a CI of each declared class',
+  'Pat registers a CI of each declared class',
   {
     annotation: {
       type: 'subtitle',
@@ -79,7 +79,7 @@ test(
 });
 
 test(
-  'S-E-02: typed edges link CIs with an end discriminator',
+  'typed edges link CIs with an end discriminator',
   {
     annotation: {
       type: 'subtitle',
@@ -99,7 +99,7 @@ test(
 });
 
 test(
-  'S-E-03/S-E-04: blast radius reports is_complete and is_split',
+  'blast radius reports is_complete and is_split',
   {
     annotation: {
       type: 'subtitle',
@@ -147,7 +147,7 @@ test(
 });
 
 test(
-  'S-E-05: a stale radius is flagged with both revisions',
+  'a stale radius is flagged with both revisions',
   {
     annotation: {
       type: 'subtitle',
@@ -166,7 +166,7 @@ test(
 });
 
 test(
-  'S-E-06: a deep graph is bounded and reports truncated',
+  'a deep graph is bounded and reports truncated',
   {
     annotation: {
       type: 'subtitle',
@@ -183,7 +183,7 @@ test(
 });
 
 test(
-  'S-E-07: discovery flags an unauthorised asset',
+  'discovery flags an unauthorised asset',
   {
     annotation: {
       type: 'subtitle',
@@ -202,7 +202,7 @@ test(
 });
 
 test(
-  'S-E-08: Pat reconciles a drift finding',
+  'Pat reconciles a drift finding',
   {
     annotation: {
       type: 'subtitle',

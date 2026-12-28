@@ -26,7 +26,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-O-01: with the AI plane stopped, a human completes triage',
+  'with the AI plane stopped, a human completes triage',
   {
     annotation: {
       type: 'subtitle',
@@ -46,7 +46,7 @@ test(
 });
 
 test(
-  'S-O-02: denormalised fields show a staleness marker',
+  'denormalised fields show a staleness marker',
   {
     annotation: {
       type: 'subtitle',
@@ -64,7 +64,7 @@ test(
 });
 
 test(
-  'S-O-03: an unknown instance host fails closed',
+  'an unknown instance host fails closed',
   {
     annotation: {
       type: 'subtitle',
@@ -99,7 +99,7 @@ test(
 });
 
 test(
-  'S-O-04: a refused read names the missing scope',
+  'a refused read names the missing scope',
   {
     annotation: {
       type: 'subtitle',
@@ -129,7 +129,7 @@ test(
 });
 
 test(
-  'S-O-05: one panel down shows a retry, not a dead page',
+  'one panel down shows a retry, not a dead page',
   {
     annotation: {
       type: 'subtitle',
@@ -148,7 +148,7 @@ test(
 });
 
 test(
-  'S-O-06: a gate that cannot evaluate parks',
+  'a gate that cannot evaluate parks',
   {
     annotation: {
       type: 'subtitle',
@@ -167,7 +167,7 @@ test(
 });
 
 test(
-  'S-O-07: outbox lag is visible on the health surface',
+  'outbox lag is visible on the health surface',
   {
     annotation: {
       type: 'subtitle',

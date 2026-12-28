@@ -29,7 +29,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 test(
-  'S-P-01: Desk renders actions from state, not role',
+  'Desk renders actions from state, not role',
   {
     annotation: {
       type: 'subtitle',
@@ -56,7 +56,7 @@ test(
 });
 
 test(
-  'S-P-02: Desk shows blast-radius honesty flags',
+  'Desk shows blast-radius honesty flags',
   {
     annotation: {
       type: 'subtitle',
@@ -85,7 +85,7 @@ test(
 });
 
 test(
-  'S-P-03: Portal excludes a retired item',
+  'Portal excludes a retired item',
   {
     annotation: {
       type: 'subtitle',
@@ -103,7 +103,7 @@ test(
 });
 
 test(
-  'S-P-04: Admin offers Promote only below the top rung',
+  'Admin offers Promote only below the top rung',
   {
     annotation: {
       type: 'subtitle',
@@ -131,7 +131,7 @@ test(
 });
 
 test(
-  'S-P-05: Approvals requires a note to refuse',
+  'Approvals requires a note to refuse',
   {
     annotation: {
       type: 'subtitle',
@@ -169,7 +169,7 @@ test(
 });
 
 test(
-  'S-P-06: Board shows the service number verbatim',
+  'Board shows the service number verbatim',
   {
     annotation: {
       type: 'subtitle',

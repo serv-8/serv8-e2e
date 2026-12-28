@@ -31,7 +31,7 @@ test.describe.configure({ mode: 'serial' });
 let umaCookie = '';
 
 test(
-  'S-J-01: Uma creates an improvement with an owner and benefit',
+  'Uma creates an improvement with an owner and benefit',
   {
     annotation: {
       type: 'subtitle',
@@ -72,7 +72,7 @@ test(
 });
 
 test(
-  'S-J-02: an improvement cannot omit its owner or benefit',
+  'an improvement cannot omit its owner or benefit',
   {
     annotation: {
       type: 'subtitle',
@@ -90,7 +90,7 @@ test(
 });
 
 test(
-  'S-J-03: the scan surfaces human-resolved candidates',
+  'the scan surfaces human-resolved candidates',
   {
     annotation: {
       type: 'subtitle',
@@ -106,7 +106,7 @@ test(
 });
 
 test(
-  'S-J-04: Uma promotes a finding into an improvement',
+  'Uma promotes a finding into an improvement',
   {
     annotation: {
       type: 'subtitle',
@@ -138,7 +138,7 @@ test(
 });
 
 test(
-  'S-J-05: completing an improvement records realised ROI',
+  'completing an improvement records realised ROI',
   {
     annotation: {
       type: 'subtitle',

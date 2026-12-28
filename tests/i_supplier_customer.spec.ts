@@ -33,7 +33,7 @@ test.describe.configure({ mode: 'serial' });
 let miraCookie = '';
 
 test(
-  'S-I-01: a supplier is registered with its support channel',
+  'a supplier is registered with its support channel',
   {
     annotation: {
       type: 'subtitle',
@@ -73,7 +73,7 @@ test(
 });
 
 test(
-  'S-I-02: an underpinning contract links supplier ↔ catalogue item',
+  'an underpinning contract links supplier ↔ catalogue item',
   {
     annotation: {
       type: 'subtitle',
@@ -116,7 +116,7 @@ test(
 });
 
 test(
-  'S-I-03: a vendor ticket links a supplier to an incident',
+  'a vendor ticket links a supplier to an incident',
   {
     annotation: {
       type: 'subtitle',
@@ -134,7 +134,7 @@ test(
 });
 
 test(
-  'S-I-04: a customer group and its contacts exist',
+  'a customer group and its contacts exist',
   {
     annotation: {
       type: 'subtitle',
@@ -149,7 +149,7 @@ test(
 });
 
 test(
-  'S-I-05: a communication preference needs a lawful basis',
+  'a communication preference needs a lawful basis',
   {
     annotation: {
       type: 'subtitle',
@@ -167,7 +167,7 @@ test(
 });
 
 test(
-  'S-I-06: post-ticket feedback records sentiment',
+  'post-ticket feedback records sentiment',
   {
     annotation: {
       type: 'subtitle',

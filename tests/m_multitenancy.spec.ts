@@ -38,7 +38,7 @@ let samCookie = '';
 let stagingEnvId = '';
 
 test(
-  'S-M-01/M-03: a second environment is created and isolated',
+  'a second environment is created and isolated',
   {
     annotation: {
       type: 'subtitle',
@@ -85,7 +85,7 @@ test(
 });
 
 test(
-  'S-M-02: a cross-tenant read returns zero rows',
+  'a cross-tenant read returns zero rows',
   {
     annotation: {
       type: 'subtitle',
@@ -127,7 +127,7 @@ test(
 });
 
 test(
-  'S-M-04: agent authority does not travel between environments',
+  'agent authority does not travel between environments',
   {
     annotation: {
       type: 'subtitle',
@@ -146,7 +146,7 @@ test(
 });
 
 test(
-  'S-M-05: calendars are not shared by accident',
+  'calendars are not shared by accident',
   {
     annotation: {
       type: 'subtitle',
@@ -163,7 +163,7 @@ test(
 });
 
 test(
-  'S-M-06: the cross-environment fan-out names each env per row',
+  'the cross-environment fan-out names each env per row',
   {
     annotation: {
       type: 'subtitle',
@@ -180,7 +180,7 @@ test(
 });
 
 test(
-  'S-M-07: a token names exactly one env',
+  'a token names exactly one env',
   {
     annotation: {
       type: 'subtitle',
